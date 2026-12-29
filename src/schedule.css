@@ -1,0 +1,306 @@
+.athlete .matchFeed {
+  min-width: 0;
+  --edge: #22334a;
+}
+.quickTools,
+.socialTools,
+.feedTitle,
+.sheetActions,
+.calendarBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.quickTools {
+  height: 49px;
+  border-block: 1px solid var(--edge);
+}
+.athlete .quickTools button {
+  display: flex;
+  color: #e6eef9;
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 7px;
+}
+.athlete .quickTools button:first-child {
+  padding-inline-start: 4px;
+}
+.quickTools button b {
+  color: var(--lime);
+}
+.quickTools svg {
+  width: 17px;
+}
+.socialTools {
+  position: relative;
+  margin-inline: auto;
+  border-inline: 1px solid var(--edge);
+  height: 25px;
+  padding-inline: 10px;
+}
+.athlete .socialTools button {
+  color: #abbdd5;
+}
+.socialTools [role="status"] {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  text-align: center;
+  width: 100%;
+  font-size: 12px;
+  background: #14304a;
+  padding: 6px;
+  border-radius: 8px;
+  z-index: 3;
+}
+.athlete .quickTools .subscribe {
+  color: var(--lime);
+  padding-inline-end: 3px;
+}
+.toolSheet {
+  width: min(425px, 94vw);
+  padding: 18px 22px 22px;
+  color: white;
+  background: #0c192c;
+  border: 1px solid #32435d;
+  border-radius: 20px;
+}
+.toolSheet::backdrop {
+  background: #000919bc;
+  backdrop-filter: blur(4px);
+}
+.athlete .toolSheet h2 {
+  margin: 0;
+}
+.sheetActions {
+  gap: 14px;
+}
+.athlete .matchFeed .sportStrip {
+  display: flex;
+  justify-content: start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 1px 0 10px;
+  margin: 13px 0 4px;
+  gap: 8px;
+  scrollbar-width: none;
+}
+.athlete .matchFeed .sportStrip button {
+  flex: 1 0 70px;
+  font-size: 12px;
+  padding: 9px 4px;
+  gap: 5px;
+}
+.matchFeed .sportStrip svg {
+  width: 27px;
+  height: 27px;
+}
+.calendarBar {
+  gap: 5px;
+  padding: 6px 0 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.calendarTrack {
+  display: flex;
+  min-width: 0;
+  position: relative;
+  gap: 5px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+.athlete .calendarBar button {
+  flex: 1 0 55px;
+  padding: 6px 2px;
+  gap: 2px;
+  font-size: 12px;
+  border-radius: 11px;
+  flex-direction: column;
+  color: #bac9dc;
+  background: #0d192b;
+  scroll-snap-align: start;
+  min-height: 51px;
+}
+.athlete .calendarBar button b {
+  font-size: 13px;
+  font-weight: 680;
+  color: white;
+}
+.athlete .calendarBar .periodToggle {
+  flex: 0 0 56px;
+  border: 1px solid #1c4153;
+}
+.athlete .calendarBar .nudge {
+  display: none;
+}
+.athlete .calendarBar button[aria-pressed="true"],
+.athlete .calendarBar button[aria-pressed="true"] b {
+  background: var(--lime);
+  color: #02141d;
+}
+.athlete .calendarBar button:focus-visible,
+.athlete .matchFeed .sportStrip button:focus-visible {
+  outline-offset: -3px;
+  outline-color: #fff;
+}
+.athlete .feedTitle h1 {
+  margin: 0;
+  font-size: clamp(17px, 4.9vw, 25px);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+.feedTitle {
+  margin: 16px 0 12px;
+  gap: 6px;
+}
+.athlete .feedTitle small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.athlete .dayGroup h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #92b0cd;
+  letter-spacing: 0;
+  margin: 15px 0 7px;
+}
+.athlete .matchStrip {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto 14px;
+  gap: 10px;
+  padding: 10px 9px;
+  min-height: 64px;
+  text-align: start;
+  background: linear-gradient(105deg, #101e34, #081426);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  align-items: center;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 43px;
+  scroll-margin-block: 90px;
+}
+.athlete .matchStrip:hover {
+  border-color: #0bd8e0;
+  background: #11283b;
+}
+.matchStrip span {
+  display: grid;
+  gap: 3px;
+}
+.matchStrip b {
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.athlete .matchStrip small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 460;
+  line-height: 1.35;
+}
+.matchStrip small svg {
+  width: 13px;
+  height: 13px;
+}
+.matchStrip .start {
+  border-inline-end: 1px solid #30435f;
+  font-variant-numeric: tabular-nums;
+}
+.matchStrip .start b {
+  font-size: 16px;
+}
+.matchStrip .cost {
+  justify-items: end;
+}
+.matchStrip .cost small {
+  color: #00e5ef;
+  font-weight: 650;
+}
+.matchStrip
+  .cost
+  :is([data-state="Closed"], [data-state="Full"], [data-state="Waiting"]) {
+  color: #ffcd85;
+}
+.matchStrip > svg {
+  width: 15px;
+  color: #a2b4cd;
+}
+.matchStrip .matchLevel {
+  display: none;
+}
+@media (min-width: 650px) {
+  .athlete .matchStrip {
+    grid-template-columns: 85px minmax(0, 2fr) minmax(0, 1fr) minmax(
+        90px,
+        1fr
+      ) 20px;
+    padding: 11px 17px;
+    gap: 20px;
+  }
+  .matchStrip .matchLevel {
+    display: grid;
+    font-size: 14px;
+  }
+  .matchStrip b {
+    font-size: 16px;
+  }
+  .athlete .matchStrip small,
+  .athlete .feedTitle small,
+  .athlete .matchFeed .sportStrip button,
+  .athlete .quickTools button {
+    font-size: 14px;
+  }
+  .athlete .calendarBar .nudge {
+    display: flex;
+    min-width: 30px;
+    flex: 0 0 32px;
+    background: none;
+  }
+  .calendarBar,
+  .calendarTrack {
+    gap: 8px;
+  }
+  .quickTools {
+    justify-content: start;
+    gap: 22px;
+  }
+  .socialTools {
+    margin: 0 auto 0 0;
+    border-right: 0;
+    gap: 5px;
+  }
+  .athlete .matchFeed .sportStrip button {
+    flex-direction: row;
+    gap: 10px;
+    min-height: 56px;
+  }
+  .athlete .feedTitle {
+    margin-top: 22px;
+  }
+}
+@media (max-width: 360px) {
+  .socialTools {
+    padding: 0;
+    border: 0;
+  }
+  .athlete .quickTools button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .athlete .matchFeed .sportStrip button {
+    flex-basis: 64px;
+    font-size: 11px;
+  }
+  .athlete .matchStrip {
+    gap: 6px;
+    grid-template-columns: 49px minmax(0, 1fr) auto 12px;
+  }
+  .athlete .feedTitle small {
+    font-size: 11px;
+  }
+}

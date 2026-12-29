@@ -60,7 +60,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await see("Profile saved");
   await click("Home");
   await width();
-  await click("Explore matches");
+  await click("Discover");
   await width();
   await click("Football");
   await page.getByText("Football · Doubles").click();
@@ -129,7 +129,7 @@ test("player accessibility and responsive layouts", async ({ page }) => {
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   const t = Date.now();
   await page.getByRole("button", { name: "player" }).click();
-  await page.getByText("Explore matches").waitFor();
+  await page.getByText("Upcoming matches").waitFor();
   console.log("Player home load including login (ms)", Date.now() - t);
   for (const width of [1440, 768, 375]) {
     await page.setViewportSize({ width, height: 930 });
@@ -298,24 +298,58 @@ test("welcome, sports and navigation with photography disabled", async ({
   await click("Sign In");
   await click("player");
   await click("Basketball");
-  await expect(page.locator(".fixtureCard")).toContainText("Basketball");
-  await click("Show Find your");
-  await click("Browse venues");
+  await expect(page.locator(".matchStrip").first()).toContainText("Basketball");
+  await click("Venues");
   await page.locator(".venueCard").first().click();
   await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
   await click("Profile");
   await page.screenshot({ path: "test-results/profile.png" });
   await click("Home");
   await page.addStyleTag({
-    content: ".hub * {background-image:none!important}",
+    content: ".matchFeed * {background-image:none!important}",
   });
-  await expect(page.locator(".fixtureCard")).toBeVisible();
-  await expect(page.getByText("Explore matches")).toBeVisible();
+  await expect(page.locator(".matchStrip").first()).toBeVisible();
+  await expect(page.getByText("Upcoming matches")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await click("Explore matches");
+  await click("Discover");
   await expect(page.locator(".game").first()).toBeVisible();
+});
+
+test("two weeks of real schedule data, sport, date and toolbar filters", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/");
+  await click("Sign In");
+  await click("player");
+  await expect(
+    page.getByRole("button", { name: "Football", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".calendarTrack button")).toHaveCount(14);
+  await expect(page.locator(".matchStrip").first()).toContainText("Football");
+  await expect(
+    page.locator(".feature,.recordCard,.venueCard,.sunsetCard"),
+  ).toHaveCount(0);
+  await page.locator(".calendarTrack button").nth(1).click();
+  await expect(page.locator(".dayGroup")).toHaveCount(1);
+  await click("14 days");
+  await click("Filter matches");
+  await page.locator("[name=period]").selectOption("morning");
+  await click("Apply filters");
+  await expect(page.locator(".matchStrip")).toHaveCount(0);
+  await click("Filter matches");
+  await click("Clear");
+  await click("Subscription");
+  await expect(page.getByText(/Coming soon/)).toBeVisible();
+  await click("Close");
+  await page.locator(".matchStrip").first().click();
+  await expect(page.getByText("Game details")).toBeVisible();
+  await click("Back");
+  await expect(page.locator(".dayGroup").first()).toBeVisible();
 });

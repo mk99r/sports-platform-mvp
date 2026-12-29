@@ -8,7 +8,8 @@ import {
   LogOut,
   MapPin,
 } from "lucide-react";
-import { Home, Venues } from "./Hub";
+import { Home } from "./Home";
+import { Venues } from "./Hub";
 import { Logo, Empty } from "./ui";
 import { Profile } from "./Profile";
 import { Play, GameRow } from "./Play";
@@ -36,6 +37,7 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
   const [{ view, id }, setRoute] = useState(() =>
     setup ? { view: "Profile" } : route(),
   );
+  const [selection, setSelection] = useState({});
   const [filters, F] = useState({});
   const heading = useRef();
   const upcoming = games.filter(
@@ -143,7 +145,7 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
       </nav>
       <main ref={heading} tabIndex={-1}>
         {view === "Home" ? (
-          <Home {...props} />
+          <Home {...props} selection={selection} setSelection={setSelection} />
         ) : (
           <>
             {view !== "Details" && (

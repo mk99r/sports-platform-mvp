@@ -1,0 +1,408 @@
+import React, { useRef, useState, useEffect } from "react";
+import {
+  SlidersHorizontal,
+  Share2,
+  Link2,
+  Crown,
+  ChevronRight,
+  ChevronLeft,
+  CalendarDays,
+  Users,
+  X,
+  Check,
+  MapPin,
+} from "lucide-react";
+import { SportIcon } from "./Hub";
+import { availability, canJoin } from "./Play";
+import { date, day, time, money, levels, options } from "./domain";
+import { Empty, Field } from "./ui";
+import "./schedule.css";
+
+const dayMs = 86400000;
+export function fortnight(now) {
+  const start = Date.parse(date(now) + "T00:00:00+04:00");
+  return Array.from({ length: 14 }, (_, i) => start + i * dayMs);
+}
+function Toolbar({ db, filters, update }) {
+  const modal = useRef();
+  const [panel, setPanel] = useState("");
+  const [copied, setCopied] = useState(false);
+  const count = Object.values(filters).filter(Boolean).length;
+  const url = location.origin + location.pathname;
+  const show = (name) => {
+    setPanel(name);
+    modal.current.showModal();
+  };
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      show("Share app");
+    }
+  }
+  async function share() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: db.settings.brand, url });
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+    }
+    show("Share app");
+  }
+  return (
+    <>
+      <div className="quickTools">
+        <button
+          aria-label="Filter matches"
+          onClick={() => show("Filter matches")}
+        >
+          <SlidersHorizontal />
+          Filter{count > 0 && <b>{count}</b>}
+        </button>
+        <div className="socialTools">
+          <button aria-label="Share app" title="Share app" onClick={share}>
+            <Share2 />
+          </button>
+          <button
+            aria-label="Copy app link"
+            title="Copy app link"
+            onClick={copy}
+          >
+            {copied ? <Check /> : <Link2 />}
+          </button>
+          {copied && <span role="status">Link copied</span>}
+        </div>
+        <button className="subscribe" onClick={() => show("Subscription")}>
+          <Crown />
+          Subscription
+        </button>
+      </div>
+      <dialog
+        ref={modal}
+        className="toolSheet"
+        aria-labelledby="sheetHeading"
+        onClose={() => setPanel("")}
+      >
+        <div className="row">
+          <h2 id="sheetHeading">{panel}</h2>
+          <button aria-label="Close" onClick={() => modal.current.close()}>
+            <X />
+          </button>
+        </div>
+        {panel === "Subscription" && (
+          <p>
+            Coming soon. No subscription is required to browse or join matches.
+          </p>
+        )}
+        {panel === "Share app" && (
+          <>
+            <p>Share {db.settings.brand} with friends.</p>
+            <input
+              aria-label="App link"
+              readOnly
+              value={url}
+              onFocus={(e) => e.target.select()}
+            />
+            <p>
+              {location.hostname === "127.0.0.1" ||
+              location.hostname === "localhost"
+                ? "This demo link only works on this device."
+                : ""}
+            </p>
+            <button className="primary" onClick={copy}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
+          </>
+        )}
+        {panel === "Filter matches" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              update(Object.fromEntries(new FormData(e.currentTarget)));
+              modal.current.close();
+            }}
+          >
+            <Field
+              optional
+              name="venue"
+              value={filters.venue}
+              items={[["", "All venues"], ...options(db.venues)]}
+            />
+            <Field
+              optional
+              name="skill"
+              label="Skill level"
+              value={filters.skill}
+              items={[["", "Any level"], ...levels]}
+            />
+            <Field
+              optional
+              name="period"
+              label="Kickoff · Dubai time"
+              value={filters.period}
+              items={[
+                ["", "Any time"],
+                ["morning", "Before noon"],
+                ["afternoon", "Noon to 6 pm"],
+                ["evening", "6 pm onwards"],
+              ]}
+            />
+            <Field
+              optional
+              name="places"
+              label="Availability"
+              value={filters.places}
+              items={[
+                ["", "All matches"],
+                ["yes", "Open spots only"],
+              ]}
+            />
+            <div className="sheetActions">
+              <button
+                type="button"
+                onClick={() => {
+                  update({});
+                  modal.current.close();
+                }}
+              >
+                Clear
+              </button>
+              <button className="primary">Apply filters</button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+}
+function Calendar({ days, selected, onSelect }) {
+  const track = useRef();
+  function move(direction) {
+    track.current.scrollBy({
+      left: direction * track.current.clientWidth * 0.8,
+      behavior: "smooth",
+    });
+  }
+  useEffect(() => {
+    const el = track.current.querySelector("[aria-pressed=true]");
+    if (el)
+      track.current.scrollLeft =
+        el.offsetLeft - (track.current.clientWidth - el.offsetWidth) / 2;
+  }, [selected]);
+  return (
+    <div className="calendarBar">
+      <button
+        className="periodToggle"
+        aria-pressed={!selected}
+        onClick={() => onSelect("")}
+      >
+        <CalendarDays />
+        14 days
+      </button>
+      <button
+        className="nudge"
+        aria-label="Earlier dates"
+        onClick={() => move(-1)}
+      >
+        <ChevronLeft />
+      </button>
+      <div
+        className="calendarTrack"
+        role="group"
+        aria-label="Choose date in Dubai"
+        ref={track}
+      >
+        {days.map((stamp, i) => {
+          const key = date(stamp),
+            label = day(stamp);
+          return (
+            <button
+              key={key}
+              aria-label={label}
+              aria-pressed={selected === key}
+              onClick={() => onSelect(selected === key ? "" : key)}
+            >
+              <span>{i === 0 ? "Today" : label.slice(0, 3)}</span>
+              <b>{label.slice(4)}</b>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        className="nudge"
+        aria-label="Later dates"
+        onClick={() => move(1)}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  );
+}
+function Strip({ game: g, open, booking, all }) {
+  const status =
+    booking?.status === "Confirmed"
+      ? "Booked"
+      : booking?.status || availability(g);
+  const remaining = g.capacity - g.count;
+  return (
+    <button className="matchStrip" onClick={() => open(g)}>
+      <span className="start">
+        <b>{time(g.starts)}</b>
+        <small>{(Date.parse(g.ends) - Date.parse(g.starts)) / 60000} min</small>
+      </span>
+      <span className="matchInfo">
+        <b>
+          {g.sport} · {g.format}
+        </b>
+        <small>
+          <MapPin />
+          {g.club} · {g.pitch}
+        </small>
+      </span>
+      <span className="matchLevel">
+        {g.skill}
+        <small>
+          <Users />
+          {g.count}/{g.capacity} joined
+        </small>
+      </span>
+      <span className="cost">
+        <b>{money(g.price)}</b>
+        <small data-state={status}>
+          {!booking && canJoin(g) && remaining > 0
+            ? remaining + " left"
+            : status}
+        </small>
+      </span>
+      <ChevronRight />
+    </button>
+  );
+}
+export function Home({ db, open, selection, setSelection }) {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const days = fortnight(now);
+  const sports = [...db.sports].sort(
+    (a, b) => Number(b.name === "Football") - Number(a.name === "Football"),
+  );
+  const sport =
+    selection.sport === ""
+      ? ""
+      : sports.find((s) => s.name === selection.sport)?.name ||
+        sports[0]?.name ||
+        "";
+  const selected = days.some((t) => date(t) === selection.date)
+    ? selection.date
+    : "";
+  const filters = selection.filters || {};
+  const set = (patch) => setSelection((prev) => ({ ...prev, ...patch }));
+  const groups = new Map(days.map((t) => [date(t), []]));
+  const bookings = new Map(
+    db.bookings.filter((b) => b.status !== "Cancelled").map((b) => [b.game, b]),
+  );
+  let total = 0;
+  for (const g of db.games) {
+    const start = Date.parse(g.starts);
+    if (
+      start <= now ||
+      start >= days[0] + 14 * dayMs ||
+      !g.available ||
+      !["Open", "Confirmed"].includes(g.status)
+    )
+      continue;
+    const key = date(start),
+      hour = Number(time(start).slice(0, 2));
+    if (
+      (selected && key !== selected) ||
+      (sport && sport !== g.sport) ||
+      (filters.venue && filters.venue !== g.venue) ||
+      (filters.skill && filters.skill !== g.skill)
+    )
+      continue;
+    if (
+      filters.places &&
+      (!canJoin(g) ||
+        g.count >= g.capacity ||
+        bookings.get(g.id)?.status === "Confirmed")
+    )
+      continue;
+    if (
+      filters.period &&
+      filters.period !==
+        (hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening")
+    )
+      continue;
+    groups.get(key).push(g);
+    total++;
+  }
+  return (
+    <div className="matchFeed">
+      <Toolbar
+        db={db}
+        filters={filters}
+        update={(filters) => set({ filters })}
+      />
+      <div className="sportStrip" role="group" aria-label="Choose sport">
+        {[...sports, { id: "all", name: "" }].map((s) => (
+          <button
+            key={s.id}
+            aria-pressed={sport === s.name}
+            onClick={() => set({ sport: s.name })}
+          >
+            <SportIcon name={s.name} />
+            {s.name || "All sports"}
+          </button>
+        ))}
+      </div>
+      <Calendar
+        days={days}
+        selected={selected}
+        onSelect={(date) => set({ date })}
+      />
+      <div className="feedTitle">
+        <h1>Upcoming matches</h1>
+        <small aria-live="polite">
+          {total} {total === 1 ? "match" : "matches"} · GST
+        </small>
+      </div>
+      {days.map((t) => {
+        const rows = groups.get(date(t));
+        if (!rows.length) return null;
+        return (
+          <div className="dayGroup" key={t}>
+            <h2>
+              {t === days[0] ? "Today · " : t === days[1] ? "Tomorrow · " : ""}
+              {day(t)}
+            </h2>
+            {rows
+              .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts))
+              .map((g) => (
+                <Strip
+                  key={g.id}
+                  game={g}
+                  open={open}
+                  booking={bookings.get(g.id)}
+                />
+              ))}
+          </div>
+        );
+      })}
+      {!total && (
+        <Empty>
+          No matches for this selection.
+          <br />
+          <button className="link" onClick={() => setSelection({ sport: "" })}>
+            Show all sports and dates
+          </button>
+        </Empty>
+      )}
+    </div>
+  );
+}
