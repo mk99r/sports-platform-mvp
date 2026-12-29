@@ -70,6 +70,23 @@ export async function operate({ one, all, save }, me, action, d, check) {
       earnedStats + " where ps.player=$1 order by m.starts desc",
       me.id,
     );
+    if (player) {
+      Object.assign(
+        me,
+        await one(
+          "select birth_date::text as birth_date,instagram,tiktok from profiles where id=$1",
+          me.id,
+        ),
+      );
+      me.teams = await all(
+        `select c.id,c.name,s.name as sport,m.role,
+        case when m.role='Captain' then c.invite_code end as invite_code,
+        (select count(*)::int from club_members r where r.club=c.id and r.left_at is null) as members
+        from club_members m join clubs c on m.club=c.id join sports s on s.id=c.sport
+        where m.player=$1 and m.left_at is null order by m.created_at`,
+        me.id,
+      );
+    }
     if (player)
       me.progress = progression(
         stats.length,
@@ -145,12 +162,88 @@ export async function operate({ one, all, save }, me, action, d, check) {
       action: str.parse(action),
       target: JSON.stringify(target),
     });
+  if (
+    ["club.create", "club.join", "club.leave", "club.rotate"].includes(action)
+  ) {
+    check(player);
+    let club;
+    if (action === "club.create") {
+      const data = parse({ name: str.min(2).max(60), sport: id });
+      check(
+        await one("select id from sports where active and id=$1", data.sport),
+        "Choose an active sport",
+      );
+      club = await save("clubs", data);
+      await save("club_members", {
+        club: club.id,
+        player: me.id,
+        role: "Captain",
+      });
+    } else if (action === "club.join") {
+      club = await one(
+        "select c.id from clubs c join sports s on s.id=c.sport where s.active and c.invite_code=$1 for update of c",
+        id.parse(d.code?.trim()),
+      );
+      check(club, "This team code is invalid or has expired.");
+      check(
+        !(await one(
+          "select id from club_members where club=$1 and player=$2 and left_at is null",
+          club.id,
+          me.id,
+        )),
+        "You already belong to this team.",
+      );
+      await save("club_members", {
+        club: club.id,
+        player: me.id,
+        role: "Member",
+      });
+    } else {
+      club = await one(
+        "select c.id,m.role,m.id as membership from clubs c join club_members m on c.id=m.club where c.id=$1 and m.player=$2 and m.left_at is null for update",
+        id.parse(d.club),
+        me.id,
+      );
+      check(club);
+      if (action === "club.rotate") {
+        check(club.role === "Captain");
+        await all("update clubs set invite_code=default where id=$1", club.id);
+      } else {
+        check(club.role === "Member");
+        await save("club_members", { left_at: new Date() }, club.membership);
+      }
+    }
+    await audit({ club: club.id });
+    return { id: club.id };
+  }
   if (action === "profile") {
     check(
       !["skill", "tier", "progress", "points"].some((k) => Object.hasOwn(d, k)),
       "Your tier is calculated from match results.",
     );
+    const handle = z
+      .string()
+      .trim()
+      .regex(/^@?[A-Za-z0-9._]{0,30}$/, "Enter a social username, not a URL")
+      .transform((s) => s.replace(/^@/, ""))
+      .optional();
     const data = parse({
+      birth_date: z
+        .union([
+          z.literal("").transform(() => null),
+          z.iso
+            .date()
+            .refine(
+              (value) =>
+                value >= "1900-01-01" &&
+                value <=
+                  new Date(Date.now() + 14400000).toISOString().slice(0, 10),
+              "Choose a valid date of birth",
+            ),
+        ])
+        .optional(),
+      instagram: handle,
+      tiktok: handle,
       name: str,
       position: z.string().max(80),
       sports: z.string().max(300),

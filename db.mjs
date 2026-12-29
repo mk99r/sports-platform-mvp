@@ -228,6 +228,24 @@ if (local) {
       "insert into schema_migrations(version) values ('002_racket_sports') returning version",
     );
   });
+  await db.transaction(async (c) => {
+    const { one } = queries(c);
+    const version = "003_player_identity";
+    if (
+      await one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/003_player_identity.sql", "utf8"),
+    );
+    await one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
   const { fillDemoSchedule } = await import("./friendlies.mjs");
   const refresh = () => transaction((q) => fillDemoSchedule(q));
   await refresh();

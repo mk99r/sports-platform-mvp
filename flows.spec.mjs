@@ -251,6 +251,15 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await expect(
     group.locator('.spotStatus[data-state="Open"]').first(),
   ).toHaveCSS("color", "rgb(89, 230, 155)");
+  await page.clock.install({ time: new Date(day + "T15:59:30Z") });
+  await click("Profile");
+  await expect(page.locator(".bookedGames")).toContainText("Final spot");
+  await click("Create team");
+  await page.getByLabel("Team name").fill("RAK United");
+  await click("Create team now");
+  await expect(page.locator(".clubRow")).toContainText("Captain");
+  await page.clock.fastForward(31000);
+  await expect(page.locator(".bookedGames")).not.toContainText("Final spot");
   expect(errors).toEqual([]);
   await admin.dispose();
   await other.dispose();

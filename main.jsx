@@ -13,7 +13,7 @@ import "./src/athletic.css";
 import "./src/visual.css";
 import { Welcome } from "./src/Hub";
 function App() {
-  const { db, msg, M, busy, run } = useSession();
+  const { db, msg, M, busy, run, refresh } = useSession();
   const [intro, showIntro] = useState(true);
   const [auth, A] = useState("Sign in"),
     [setup, start] = useState(false);
@@ -135,7 +135,7 @@ function App() {
       </div>
     );
 
-  const props = { db, sign, run, busy, toast, M, setup };
+  const props = { db, sign, run, busy, toast, M, setup, refresh };
   return me.role === "player" ? (
     <Player key={me.id} {...props} />
   ) : (

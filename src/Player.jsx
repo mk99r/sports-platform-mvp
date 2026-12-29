@@ -32,7 +32,7 @@ function route() {
     id,
   };
 }
-export function Player({ db, sign, run, busy, toast, M, setup }) {
+export function Player({ db, sign, run, busy, toast, M, setup, refresh }) {
   const { me, notes, settings, games, bookings } = db;
   const [{ view, id }, setRoute] = useState(() =>
     setup ? { view: "Profile" } : route(),
@@ -148,7 +148,7 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
           <Home {...props} selection={selection} setSelection={setSelection} />
         ) : (
           <>
-            {view !== "Details" && (
+            {view !== "Details" && view !== "Profile" && (
               <h1>{view === "Play" ? "Discover" : view}</h1>
             )}
             {view === "Venues" && <Venues db={db} go={go} />}
@@ -165,7 +165,15 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
             )}
             {view === "My matches" && <Matches {...props} receipt={id} />}
             {view === "Profile" && (
-              <Profile setup={setup} db={db} run={run} M={M} />
+              <Profile
+                setup={setup}
+                db={db}
+                run={run}
+                M={M}
+                open={open}
+                go={go}
+                refresh={refresh}
+              />
             )}
             {view === "Notifications" && (
               <>

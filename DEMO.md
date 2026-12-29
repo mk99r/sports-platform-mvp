@@ -37,3 +37,9 @@ Return to a navigation item to fetch fresh data after actions in another browser
 Home opens on Today in Dubai time. Swipe the calendar or tap a date to jump to its divider. Scroll the list in either direction to update the selected date. All friendlies are open to every tier.
 
 The local Kick Sports demo fills the next two weeks once per Dubai date using free slots on the five seeded facilities. It aims for three upcoming sessions per sport per day. Past times, closures, reserved slots and previously cancelled times are skipped. Games disappear from the upcoming list as they start. Hosted databases receive no automatic fixtures.
+
+## Player profile
+
+Edit your optional date of birth and social usernames in Profile. Streak counts consecutive seven-day windows back from today with at least one checked-in result each. Confirmed bookings disappear at the scheduled end or on refresh after completion or cancellation. Recorded results remain in match history.
+
+Create a team, select Invite and share the code with another player. They can enter it under Join team. Only captains can replace codes. Members can leave. Team challenges and competitions are future features.

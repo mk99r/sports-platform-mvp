@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 async function api(action, data) {
   const res = await fetch("/api", {
     method: "POST",
@@ -14,10 +14,22 @@ export function useSession() {
   const [db, set] = useState(),
     [msg, M] = useState(""),
     [busy, B] = useState(false),
-    pending = useRef(false);
+    pending = useRef(false),
+    revision = useRef(0);
+  const refresh = useCallback(async () => {
+    if (pending.current || document.hidden) return;
+    const request = ++revision.current;
+    try {
+      const next = await api("state");
+      if (request === revision.current) set(next);
+    } catch {
+      // Keep the existing view during transient connection loss.
+    }
+  }, []);
   async function run(action, data = {}, after, notice = "") {
     if (pending.current) return;
     pending.current = true;
+    revision.current++;
     B(true);
     M("");
     try {
@@ -51,5 +63,5 @@ export function useSession() {
   useEffect(() => {
     run("state");
   }, []);
-  return { db, msg, M, busy, run };
+  return { db, msg, M, busy, run, refresh };
 }

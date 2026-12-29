@@ -60,9 +60,29 @@ for (const [c, name] of [
     sports: "Football",
     position: "Forward",
     phone: "555",
+    birth_date: "1995-01-12",
+    instagram: "@player_test",
     photo: "",
   });
 }
+const identity = (await p("state")).me;
+assert.equal(identity.birth_date, "1995-01-12");
+assert.equal(identity.instagram, "player_test");
+await p("club.create", {
+  name: "Falcons",
+  sport: (await p("state")).sports[0].id,
+});
+const captain = (await p("state")).me.teams[0];
+assert.equal(captain.role, "Captain");
+await q("club.join", { code: captain.invite_code });
+const member = (await q("state")).me.teams[0];
+assert.equal(member.members, 2);
+assert.equal(member.invite_code, null);
+await q("club.rotate", { club: member.id }, true);
+await q("club.leave", { club: member.id });
+assert.equal((await q("state")).me.teams.length, 0);
+await p("club.rotate", { club: captain.id });
+await q("club.join", { code: captain.invite_code }, true);
 const { venues, sports, users } = await m("state"),
   venue = venues[0].id;
 const other = await a("venue", {

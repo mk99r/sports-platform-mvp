@@ -1,0 +1,120 @@
+import React, { useState } from "react";
+import { Shield, Users } from "lucide-react";
+import { Field, Form } from "./ui";
+import { options } from "./domain";
+
+function Membership({ team, run }) {
+  const [show, setShow] = useState(false);
+  const captain = team.role === "Captain";
+  return (
+    <section className="clubRow">
+      <div>
+        <Shield />
+        <div>
+          <b>{team.name}</b>
+          <small>
+            {team.sport} · {team.role} · {team.members}{" "}
+            {team.members === 1 ? "member" : "members"}
+          </small>
+        </div>
+        {captain ? (
+          <button aria-expanded={show} onClick={() => setShow(!show)}>
+            {show ? "Hide" : "Invite"}
+          </button>
+        ) : (
+          <button
+            onClick={() =>
+              confirm("Leave " + team.name + "?") &&
+              run("club.leave", { club: team.id }, null, "Team left")
+            }
+          >
+            Leave
+          </button>
+        )}
+      </div>
+      {show && (
+        <>
+          <p>Anyone with this code can join your team.</p>
+          <input
+            aria-label="Team invite code"
+            readOnly
+            value={team.invite_code}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            onClick={() =>
+              confirm(
+                "Replace this code? The previous code will stop working.",
+              ) && run("club.rotate", { club: team.id }, null, "Code replaced")
+            }
+          >
+            Replace code
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function ProfileTeams({ db, run }) {
+  const [mode, setMode] = useState("");
+  const teams = db.me.teams || [];
+  const create = mode === "Create";
+  return (
+    <div className="teamList">
+      <h2>My teams</h2>
+      {teams.map((team) => (
+        <Membership key={team.id} team={team} run={run} />
+      ))}
+      {!teams.length && (
+        <p>
+          <Users />
+          You haven’t joined a team yet.
+        </p>
+      )}
+      <div className="teamActions">
+        {["Create", "Join"].map((m) => (
+          <button
+            key={m}
+            aria-expanded={m === mode}
+            onClick={() => setMode(mode === m ? "" : m)}
+          >
+            {m} team
+          </button>
+        ))}
+      </div>
+      {mode && (
+        <Form
+          key={mode}
+          label={create ? "Create team now" : "Join with code"}
+          on={(d) =>
+            run(
+              create ? "club.create" : "club.join",
+              d,
+              () => setMode(""),
+              create ? "Team created" : "Team joined",
+            )
+          }
+        >
+          {create ? (
+            <>
+              <Field
+                name="name"
+                label="Team name"
+                minLength={2}
+                maxLength={60}
+              />
+              <Field name="sport" items={options(db.sports)} />
+            </>
+          ) : (
+            <Field
+              name="code"
+              label="Captain’s invite code"
+              autoComplete="off"
+            />
+          )}
+        </Form>
+      )}
+    </div>
+  );
+}
