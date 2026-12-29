@@ -30,11 +30,13 @@ export function GameRow({ g, open, label, participation }) {
           {g.club} · {g.pitch}
         </small>
         <small>
-          {participation === "casual"
-            ? "Casual friendly"
-            : participation === "legacy"
-              ? "Legacy friendly"
-              : "Friendly"}
+          {g.competition
+            ? g.competition
+            : participation === "casual"
+              ? "Casual friendly"
+              : participation === "legacy"
+                ? "Legacy friendly"
+                : "Friendly"}
         </small>
         <span className="places">
           {Array.from({ length: Math.min(g.capacity, 20) }, (_, i) => (

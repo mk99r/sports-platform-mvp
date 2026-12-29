@@ -596,6 +596,133 @@ test("two captains and venue confirm a private team fixture", async ({
   await other.close();
 });
 
+test("season from registration to published league standings", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const player = await browser.newPage({
+    baseURL,
+    viewport: { width: 375, height: 812 },
+  });
+  const peer = await browser.newPage({ baseURL });
+  const api = async (p, action, data = {}) => {
+    const res = await p.request.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), action + " " + json.error).toBeTruthy();
+    return json;
+  };
+  const sport = (await api(page, "state")).sports.find(
+    (s) => s.name === "Badminton",
+  ).id;
+  const click = (p, name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  for (const [p, name] of [
+    [player, "Robin"],
+    [peer, "Sky"],
+  ])
+    await api(p, "register", {
+      name,
+      email: name + Date.now() + "@example.com",
+      password: "badminton123",
+      sport,
+    });
+  await api(page, "login", {
+    email: "admin@playra.test",
+    password: "KickDemo!26",
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/");
+  await click(page, "Competitions");
+  await page.getByText("Create competition or season").click();
+  const day = new Date(Date.now() + 23 * 86400000).toISOString().slice(0, 10);
+  const fill = (k, v) =>
+    page
+      .locator(".seasonHub [name=" + k + "]")
+      .first()
+      .fill(v);
+  await fill("title", "RAK Singles");
+  await fill("name", "Winter");
+  await page
+    .locator(".seasonHub [name=sport]")
+    .selectOption({ label: "Badminton" });
+  await fill("last_day", day);
+  await click(page, "Open registration");
+  const title = (p) =>
+    p.locator(".seasonCard summary").filter({ hasText: "RAK Singles" }).first();
+  await expect(title(page)).toBeVisible();
+  const season = (await api(page, "state")).seasons.find(
+    (s) => s.title === "RAK Singles",
+  ).id;
+  await player.goto("/#Profile");
+  await click(player, "Competitions");
+  await title(player).click();
+  await click(player, "Request entry");
+  await expect(player.locator(".seasonRow")).toContainText("Pending");
+  await api(peer, "competition.enter", { season });
+  await click(page, "Competitions");
+  await title(page).click();
+  for (const n of [1, 2]) {
+    await click(page, "Approve");
+    await expect(
+      page
+        .locator(".seasonCard[open] .seasonRow small")
+        .filter({ hasText: /^Approved$/ }),
+    ).toHaveCount(n);
+  }
+  await click(page, "Start season");
+  await page
+    .locator(".seasonCard[open]")
+    .getByText("Assign venue & time")
+    .click();
+  await fill("starts", day + "T10:00");
+  await fill("price", "20");
+  await click(page, "Send to venue");
+  await expect(page.locator(".seasonCard[open] .seasonGame")).toContainText(
+    "Venue approval pending",
+  );
+  const view = async () =>
+    (await api(page, "state")).seasons.find((s) => s.id === season);
+  const facility = (await api(page, "state")).facilities.find(
+    (f) => f.sport === sport,
+  ).id;
+  const { id: game } = await api(page, "schedule", {
+    facility,
+    challenge: (await view()).fixtures[0].proposal,
+  });
+  await player.reload();
+  await title(player).click();
+  await click(player, "Review fixture");
+  await click(player, "Review my place");
+  await click(player, "Confirm & pay AED 20");
+  await expect(player.getByText(/Booking reference/)).toBeVisible();
+  const { id: second } = await api(peer, "join", { game, price: 20 });
+  const first = (await api(player, "state")).bookings.find(
+    (b) => b.game === game,
+  ).id;
+  await api(page, "status", { game, status: "Confirmed" });
+  await api(page, "check", { game, booking: first, side: "A" });
+  await api(page, "check", { game, booking: second, side: "B" });
+  await api(page, "score", { game, a: 2, b: 0 });
+  await api(page, "competition.advance", { season });
+  await player.goto("/#Competitions");
+  await player.reload();
+  await title(player).click();
+  await expect(player.locator(".seasonTable")).toContainText("Final standings");
+  expect((await view()).table.map((r) => [r.name, r.points])).toEqual([
+    ["Robin", 1],
+    ["Sky", 0],
+  ]);
+  expect(
+    await player.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await player.screenshot({ path: "test-results/league.png" });
+  await player.close();
+  await peer.close();
+});
+
 test("primary community and casual booking notice", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const click = (name) =>

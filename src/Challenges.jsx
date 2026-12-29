@@ -27,9 +27,10 @@ export function VenueChallenges({ db, run, go }) {
   if (!db.challenges.length) return null;
   return (
     <section className="fixtureQueue">
-      <h2>Accepted challenges</h2>
+      <h2>Fixture requests</h2>
       {db.challenges.map((c) => (
         <article key={c.id} className="challengePanel">
+          <strong>{c.fixture ? "Competition" : "Challenge"}</strong>
           <Terms c={c} />
           <Form
             label="Schedule fixture"
@@ -149,7 +150,7 @@ function Proposal({ db, run }) {
   );
 }
 
-function Lineup({ db, c, run, open }) {
+export function Lineup({ db, c, run, open }) {
   const unlocked = c.status === "Open" && Date.parse(c.starts) > Date.now();
   return (
     <details open={unlocked}>
@@ -250,57 +251,62 @@ export function Challenges({ db, run, open }) {
     <div className="teamTools challenges">
       <h2>{db.me.identity.name} challenges</h2>
       <Proposal db={db} run={run} />
-      {!db.challenges.length && <p>No challenges yet.</p>}
-      {db.challenges.map((c) => {
-        const respond = (status) =>
-          run(
-            "challenge.respond",
-            { challenge: c.id, status },
-            null,
-            "Challenge updated",
-          );
-        return (
-          <article className="challengePanel" key={c.id}>
-            <Terms c={c} />
-            <strong>
-              {c.status === "Accepted"
-                ? "Awaiting venue approval"
-                : c.status === "Completed"
-                  ? "Final · " + c.a + " – " + c.b
-                  : c.status === "Open"
-                    ? "Scheduled · " +
-                      (Date.parse(c.starts) > Date.now()
-                        ? c.lineup.filter((l) => l.confirmed).length ===
-                          2 * c.side_size
-                          ? "Both rosters confirmed"
-                          : "Roster open"
-                        : "Registration closed")
-                    : c.status}
-            </strong>
-            {c.status === "Proposed" && captain(c.guest) && (
-              <footer>
-                <button className="primary" onClick={() => respond("Accepted")}>
-                  Accept challenge
+      {!db.challenges.some((c) => !c.fixture) && <p>No challenges yet.</p>}
+      {db.challenges
+        .filter((c) => !c.fixture)
+        .map((c) => {
+          const respond = (status) =>
+            run(
+              "challenge.respond",
+              { challenge: c.id, status },
+              null,
+              "Challenge updated",
+            );
+          return (
+            <article className="challengePanel" key={c.id}>
+              <Terms c={c} />
+              <strong>
+                {c.status === "Accepted"
+                  ? "Awaiting venue approval"
+                  : c.status === "Completed"
+                    ? "Final · " + c.a + " – " + c.b
+                    : c.status === "Open"
+                      ? "Scheduled · " +
+                        (Date.parse(c.starts) > Date.now()
+                          ? c.lineup.filter((l) => l.confirmed).length ===
+                            2 * c.side_size
+                            ? "Both rosters confirmed"
+                            : "Roster open"
+                          : "Registration closed")
+                      : c.status}
+              </strong>
+              {c.status === "Proposed" && captain(c.guest) && (
+                <footer>
+                  <button
+                    className="primary"
+                    onClick={() => respond("Accepted")}
+                  >
+                    Accept challenge
+                  </button>
+                  <button onClick={() => respond("Declined")}>Decline</button>
+                </footer>
+              )}
+              {((c.status === "Proposed" && captain(c.host)) ||
+                (c.status === "Accepted" &&
+                  (captain(c.host) || captain(c.guest)))) && (
+                <button
+                  onClick={() =>
+                    confirm("Withdraw before venue approval?") &&
+                    respond("Withdrawn")
+                  }
+                >
+                  Withdraw challenge
                 </button>
-                <button onClick={() => respond("Declined")}>Decline</button>
-              </footer>
-            )}
-            {((c.status === "Proposed" && captain(c.host)) ||
-              (c.status === "Accepted" &&
-                (captain(c.host) || captain(c.guest)))) && (
-              <button
-                onClick={() =>
-                  confirm("Withdraw before venue approval?") &&
-                  respond("Withdrawn")
-                }
-              >
-                Withdraw challenge
-              </button>
-            )}
-            {c.game && <Lineup db={db} run={run} c={c} open={open} />}
-          </article>
-        );
-      })}
+              )}
+              {c.game && <Lineup db={db} run={run} c={c} open={open} />}
+            </article>
+          );
+        })}
     </div>
   );
 }

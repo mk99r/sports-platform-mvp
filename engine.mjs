@@ -4,6 +4,11 @@ import {
   prepareFixture,
   fixtureTerms,
 } from "./challenges.mjs";
+import {
+  competitionState,
+  competitionAction,
+  validateResult,
+} from "./competitions.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
@@ -11,10 +16,10 @@ const str = z.string().trim().min(1).max(160),
   id = z.uuid(),
   num = z.coerce.number().int().min(0).max(100000);
 const money = z.coerce.number().min(0).max(999999).multipleOf(0.01);
-const gameQuery = `select m.*,f.venue,f.name as pitch,s.name as sport,s.records_goals,v.name as club,v.location,
+const gameQuery = `select m.*,cx.fixture,sn.id season_id,sn.rules,co.kind competition_kind,co.name competition,f.venue,f.name as pitch,s.name as sport,s.records_goals,v.name as club,v.location,
  v.active and f.active and s.active as available,sa.player as referee,
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
- from matches m join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
+ from matches m left join challenges cx on cx.id=m.challenge left join season_fixtures sf on sf.id=cx.fixture left join seasons sn on sn.id=sf.season left join competitions co on co.id=sn.competition join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
 const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
 export async function operate(
   { one, all, save },
@@ -57,7 +62,7 @@ export async function operate(
             : staff
               ? " where f.venue=$1 and sa.player=$2"
               : " where m.kind='Match' and (((m.challenge is null or exists(select 1 from challenge_lineup l where l.game=m.id and l.identity_id=$2)) and v.active and s.active and f.active and m.status not in ('Draft','Cancelled','Completed')) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))") +
-        " order by starts",
+        " order by m.starts",
       ...(admin
         ? []
         : manager
@@ -178,6 +183,7 @@ export async function operate(
       settings: admin ? settings : { brand: settings.brand },
       games,
       challenges: await challengeState(all, me, identity),
+      seasons: await competitionState(all, me, identity),
       bookings,
       roster,
       users,
@@ -200,7 +206,7 @@ export async function operate(
             )
           : [],
       results: await all(
-        "select game,a,b from match_results where game=any($1::uuid[])",
+        "select game,a,b,decider,explanation,updated_at from match_results where game=any($1::uuid[])",
         ids,
       ),
       stats,
@@ -228,6 +234,14 @@ export async function operate(
       action: str.parse(action),
       target: JSON.stringify(target),
     });
+  if (action?.startsWith?.("competition."))
+    return competitionAction(
+      { one, all, save, audit, check },
+      me,
+      identity,
+      action,
+      d,
+    );
   if (action?.startsWith?.("challenge."))
     return challengeAction(
       { one, all, save, check, audit },
@@ -584,6 +598,13 @@ export async function operate(
       { ...data, ...(d.id ? {} : { creator: me.id }) },
       d.id,
     );
+    for (const p of proposal?.people || [])
+      await save("challenge_lineup", {
+        game: g.id,
+        identity_id: p.id,
+        side: p.side,
+        name: p.name,
+      });
     if (!d.id && g.kind === "Private") {
       const b = await save("bookings", { game: g.id, customer: g.format });
       await save("payments", {
@@ -671,7 +692,41 @@ export async function operate(
     });
     return {};
   }
-  check(!["Cancelled", "Completed"].includes(g.status), "Match is closed");
+  let revision;
+  if (action === "correct") {
+    check(admin && g.fixture && g.status === "Completed");
+    const season = await one(
+      "select id,status from seasons where id=$1 for update",
+      g.season_id,
+    );
+    check(season.status === "Active", "This season is locked.");
+    if (g.competition_kind === "Tournament")
+      check(
+        !(await one(
+          "select id from season_fixtures where season=$1 and round_no>(select round_no from season_fixtures where id=$2)",
+          season.id,
+          g.fixture,
+        )),
+        "The next round has already been drawn.",
+      );
+    revision = await one("select * from match_results where game=$1", g.id);
+    check(
+      revision &&
+        d.version &&
+        new Date(d.version).getTime() === +revision.updated_at,
+      "Reload this result before correcting it.",
+    );
+    await audit({
+      game: g.id,
+      reason: str.parse(d.reason),
+      before: revision,
+      players: await all(
+        "select player,goals,outcome from player_statistics where game=$1",
+        g.id,
+      ),
+    });
+  } else
+    check(!["Cancelled", "Completed"].includes(g.status), "Match is closed");
   if (["join", "wait"].includes(action)) {
     check(
       player &&
@@ -690,13 +745,30 @@ export async function operate(
           g.status === "Open",
         "Only nominated players can confirm.",
       );
-      nomination = await one(
-        "select l.id,l.side from challenge_lineup l join club_members m on m.id=l.member where l.game=$1 and l.identity_id=$2 and m.left_at is null and l.booking is null for update of m",
-        g.id,
-        identity.id,
-      );
+      nomination = g.rules?.racket
+        ? await one(
+            "select id,side from challenge_lineup where game=$1 and identity_id=$2 and member is null and booking is null",
+            g.id,
+            identity.id,
+          )
+        : await one(
+            "select l.id,l.side from challenge_lineup l join club_members m on m.id=l.member where l.game=$1 and l.identity_id=$2 and m.left_at is null and l.booking is null for update of m",
+            g.id,
+            identity.id,
+          );
       check(nomination, "An active nomination is required.");
       await one("select id from profiles where id=$1 for update", me.id);
+      if (g.fixture && !g.rules.racket)
+        check(
+          !(await one(
+            `select l.id from challenge_lineup l join matches m on m.id=l.game join challenges c on c.id=m.challenge join season_fixtures f on f.id=c.fixture join club_members a on a.id=l.member join club_members b on b.id=(select member from challenge_lineup where id=$3)
+       where l.identity_id=$1 and l.booking is not null and f.season=$2 and a.club<>b.club and m.status!='Cancelled'`,
+            identity.id,
+            g.season_id,
+            nomination.id,
+          )),
+          "You already represent another team this season.",
+        );
       check(
         !(await one(
           "select b.id from bookings b join matches x on x.id=b.game where b.player=$1 and b.status='Confirmed' and x.challenge is not null and x.status not in ('Cancelled','Completed') and x.starts<$2 and x.ends>$3",
@@ -797,7 +869,12 @@ export async function operate(
     );
     await cancel(b);
     if (g.challenge) {
-      await all("delete from challenge_lineup where booking=$1", b.id);
+      if (g.rules?.racket)
+        await all(
+          "update challenge_lineup set booking=null where booking=$1",
+          b.id,
+        );
+      else await all("delete from challenge_lineup where booking=$1", b.id);
       await all(
         "insert into notifications(player,identity_id,message) select m.player,m.identity_id,$2 from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.role='Captain' and m.left_at is null",
         g.challenge,
@@ -865,13 +942,14 @@ export async function operate(
       "Check minimum attendance and current status",
     );
     await save("matches", { status: next }, g.id);
-  } else if (action === "score") {
+  } else if (action === "score" || revision) {
     check(
       (owner || (official && me.can_score)) &&
         g.kind === "Match" &&
-        ["Confirmed", "In progress"].includes(g.status),
+        (revision || ["Confirmed", "In progress"].includes(g.status)),
     );
     const score = parse({ a: num, b: num });
+    validateResult(g, score, d, check);
     const present = active.filter((x) => x.checked);
     check(present.length, "Check players in first");
     if (g.challenge)
@@ -888,15 +966,29 @@ export async function operate(
         goals,
         x.id,
       );
-      const delta = (score.a - score.b) * (x.side === "A" ? 1 : -1);
+      const delta =
+        (score.decider ? (score.decider === "A" ? 1 : -1) : score.a - score.b) *
+        (x.side === "A" ? 1 : -1);
       // Keep legacy results for later confirmation. Casual attendance never earns a stat.
       if (x.participation !== "casual")
-        await save("player_statistics", {
-          game: g.id,
-          player: x.player,
-          goals,
-          outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
-        });
+        await save(
+          "player_statistics",
+          {
+            game: g.id,
+            player: x.player,
+            goals,
+            outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
+          },
+          revision
+            ? (
+                await one(
+                  "select id from player_statistics where game=$1 and player=$2",
+                  g.id,
+                  x.player,
+                )
+              ).id
+            : undefined,
+        );
       await notify(
         x.player,
         "Result published • " + score.a + " – " + score.b + " • " + label,
@@ -908,7 +1000,11 @@ export async function operate(
     );
     for (const item of list.filter((x) => x.status === "Waiting"))
       await cancel(item);
-    await save("match_results", { game: g.id, ...score, scorer: me.id });
+    await save(
+      "match_results",
+      { game: g.id, decider: null, explanation: null, ...score, scorer: me.id },
+      revision?.id,
+    );
     await save("matches", { status: "Completed" }, g.id);
   } else check(false);
   await audit({ game: g.id, booking: b?.id, status: d.status, side: d.side });

@@ -306,6 +306,15 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
         </details>
       </div>
       <div className="profileActivity">
+        <button
+          className="competitionLink"
+          onClick={() => {
+            go("Competitions");
+            run("state");
+          }}
+        >
+          Competitions <ChevronRight />
+        </button>
         <Record stats={stats} sport={me.identity.name} />
         <div className="bookedGames">
           <h2>Booked matches</h2>

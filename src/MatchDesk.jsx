@@ -13,7 +13,20 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
     result = results.find((r) => r.game === selected),
     video = videos.find((x) => x.game === selected),
     done = ["Completed", "Cancelled"].includes(g.status),
-    live = g.kind === "Match";
+    live = g.kind === "Match",
+    correcting = !!(
+      me.role === "admin" &&
+      result &&
+      g.fixture &&
+      db.seasons.some(
+        (s) =>
+          s.id === g.season_id &&
+          s.status === "Active" &&
+          (s.kind === "League" ||
+            s.fixtures.at(-1)?.round_no ===
+              s.fixtures.find((f) => f.game === g.id)?.round_no),
+      )
+    );
   return (
     <>
       <button onClick={() => go(owner ? "Matches" : "Assignments")}>
@@ -38,7 +51,8 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           <>
             <p>
               <Users />
-              Friendly · {g.count}/{g.capacity} registered · Minimum {g.minimum}
+              {g.competition || "Friendly"} · {g.count}/{g.capacity} registered
+              · Minimum {g.minimum}
             </p>
             <progress max={g.capacity} value={g.count} />
             <p>
@@ -54,7 +68,9 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           <h2>
             A {result.a} – {result.b} B ·{" "}
             {result.a === result.b
-              ? "Draw"
+              ? result.decider
+                ? result.decider + " wins · " + result.explanation
+                : "Draw"
               : result.a > result.b
                 ? "A wins"
                 : "B wins"}
@@ -173,19 +189,68 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
             </div>
           ))}
           {(owner || me.can_score) &&
-            ["Confirmed", "In progress"].includes(g.status) &&
+            (correcting || ["Confirmed", "In progress"].includes(g.status)) &&
             live && (
               <>
-                <h3>Final score</h3>
+                <h3>{correcting ? "Correct result" : "Final score"}</h3>
                 <Form
-                  label="Publish result"
-                  on={({ a, b, ...goals }) =>
+                  label={correcting ? "Save correction" : "Publish result"}
+                  on={({ a, b, decider, explanation, reason, ...goals }) =>
                     confirm("Finalize result?") &&
-                    change("score", { a, b, goals })
+                    change(correcting ? "correct" : "score", {
+                      a,
+                      b,
+                      decider,
+                      explanation,
+                      goals,
+                      reason,
+                      version: result?.updated_at,
+                    })
                   }
                 >
-                  <Field type="number" name="a" label="Team A" />
-                  <Field type="number" name="b" label="Team B" />
+                  {g.rules && (
+                    <p>
+                      {g.rules.unit} ·{" "}
+                      {g.rules.ties && g.competition_kind === "League"
+                        ? "Draws allowed"
+                        : g.rules.decider}
+                    </p>
+                  )}
+                  {correcting && (
+                    <Field
+                      name="reason"
+                      label="Reason for correction"
+                      maxLength={160}
+                    />
+                  )}
+                  <Field
+                    type="number"
+                    name="a"
+                    label="Team A"
+                    value={result?.a}
+                  />
+                  <Field
+                    type="number"
+                    name="b"
+                    label="Team B"
+                    value={result?.b}
+                  />
+                  {g.competition_kind === "Tournament" && g.rules.ties && (
+                    <>
+                      <Field
+                        optional
+                        name="decider"
+                        label="Winner if tied"
+                        items={[["", "No tie"], "A", "B"]}
+                      />
+                      <Field
+                        optional
+                        name="explanation"
+                        label="Tie-break result"
+                        maxLength={120}
+                      />
+                    </>
+                  )}
                   {g.records_goals &&
                     list
                       .filter((x) => x.checked)
@@ -194,7 +259,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                           key={x.id}
                           type="number"
                           name={x.id}
-                          value="0"
+                          value={x.goals || 0}
                           label={x.name + " goals"}
                         />
                       ))}

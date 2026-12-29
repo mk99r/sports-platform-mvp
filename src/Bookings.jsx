@@ -159,7 +159,9 @@ export function Detail({ db, g, go, back, run, busy }) {
         Back
       </button>
       <div className="matchHead" data-sport={g.sport}>
-        <span className="kicker">{availability(g)} · Friendly</span>
+        <span className="kicker">
+          {availability(g)} · {g.competition || "Friendly"}
+        </span>
         <h1>
           {g.sport} · {g.format}
         </h1>
@@ -198,6 +200,8 @@ export function Detail({ db, g, go, back, run, busy }) {
           {result && (
             <h2>
               Recorded score · A {result.a} – {result.b} B
+              {result.decider &&
+                " · " + result.decider + " wins · " + result.explanation}
             </h2>
           )}
           {video?.url === "/sample.webm" ? (
@@ -224,7 +228,7 @@ export function Detail({ db, g, go, back, run, busy }) {
             </h2>
             {g.challenge && (
               <p className="casualNotice">
-                Team fixture ·{" "}
+                {g.competition || "Team fixture"} ·{" "}
                 {b
                   ? "Assigned side " + b.side
                   : "Confirm your own nominated place for " + g.sport + "."}

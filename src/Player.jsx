@@ -12,6 +12,7 @@ import { TeamInbox } from "./TeamTools";
 import { Home } from "./Home";
 import { Venues } from "./Hub";
 import { Logo, Empty } from "./ui";
+import { Competitions } from "./Competitions";
 import { Profile } from "./Profile";
 import { Play, GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
@@ -23,7 +24,12 @@ const tabs = {
   Venues: MapPin,
   Profile: UserRound,
 };
-const screens = [...Object.keys(tabs), "Notifications", "Details"];
+const screens = [
+  ...Object.keys(tabs),
+  "Notifications",
+  "Details",
+  "Competitions",
+];
 function route() {
   const [view, id] = location.hash.slice(1).split("/");
   return {
@@ -181,6 +187,18 @@ export function Player({
           <>
             {view !== "Details" && view !== "Profile" && (
               <h1>{view === "Play" ? "Discover" : view}</h1>
+            )}
+            {view === "Competitions" && <Competitions {...props} />}
+            {["Play", "Notifications"].includes(view) && (
+              <button
+                className="competitionLink"
+                onClick={() => {
+                  go("Competitions");
+                  run("state");
+                }}
+              >
+                Competitions
+              </button>
             )}
             {view === "Venues" && <Venues db={db} go={go} />}
             {view === "Play" && <Play {...props} filters={filters} F={F} />}

@@ -522,6 +522,221 @@ console.log(
   "PASS challenge permissions, venue schedule, nominations, side locks and verified team result",
 );
 
+await p("identity.switch", { identity: identity.identity.id });
+const seasonPlan = {
+  sport: tennis,
+  title: "Tennis Cup",
+  kind: "Tournament",
+  size: 1,
+  name: "Spring",
+  first_day: date,
+  last_day: date,
+};
+await m("competition.create", seasonPlan, true);
+const { id: season } = await a("competition.create", seasonPlan);
+assert(!(await p("state")).seasons.some((x) => x.id === season));
+await p("competition.enter", { season }, true);
+for (const c of [home, away]) {
+  await c("competition.enter", { season });
+  await c("competition.enter", { season }, true);
+}
+const seasonView = async () =>
+  (await a("state")).seasons.find((x) => x.id === season);
+for (const entry of (await seasonView()).entries) {
+  await a("competition.decide", {
+    season,
+    entry: entry.id,
+    status: "Approved",
+  });
+}
+await a("competition.start", { season });
+await a("competition.advance", { season }, true);
+const cup = (await seasonView()).fixtures[0];
+const assignment = {
+  season,
+  fixture: cup.id,
+  venue,
+  starts: date + "T10:00Z",
+  price: 15,
+  duration: 60,
+};
+await a("competition.assign", assignment);
+await a("competition.assign", assignment, true);
+const proposal = (await seasonView()).fixtures[0].proposal;
+const { id: finalGame } = await m("schedule", {
+  challenge: proposal,
+  facility: court.id,
+});
+const ticket = { game: finalGame, price: 15 };
+await independent("join", ticket, true);
+const first = await home("join", ticket);
+const secondFinal = await away("join", ticket);
+await m("status", { game: finalGame, status: "Confirmed" });
+await m("check", { game: finalGame, booking: first.id, side: "A" });
+await m("check", { game: finalGame, booking: secondFinal.id, side: "B" });
+await m("score", { game: finalGame, a: 1, b: 1 }, true);
+await m("score", { game: finalGame, a: 3, b: 0 }, true);
+await m("score", { game: finalGame, a: 1, b: 2 });
+const correction = {
+  game: finalGame,
+  a: 2,
+  b: 1,
+  reason: "Sides reversed",
+  version: (await a("state")).results.find((r) => r.game === finalGame)
+    .updated_at,
+};
+await m("correct", correction, true);
+await a("correct", correction);
+await a("correct", correction, true);
+assert.deepEqual(
+  (await home("state")).stats
+    .filter((x) => x.game === finalGame)
+    .map((x) => x.outcome),
+  ["Win"],
+);
+await a("competition.advance", { season });
+assert.equal((await seasonView()).status, "Completed");
+assert.equal((await seasonView()).champion, "Ace");
+await a("correct", correction, true);
+const { id: pairSeason } = await a("competition.create", {
+  ...seasonPlan,
+  title: "Tennis Doubles",
+  size: 2,
+  kind: "League",
+});
+await home("competition.enter", {
+  season: pairSeason,
+  code: awayState.identity.player_code,
+});
+const pair = (await away("state")).seasons.find((s) => s.id === pairSeason)
+  .entries[0];
+await a(
+  "competition.decide",
+  { season: pairSeason, entry: pair.id, status: "Approved" },
+  true,
+);
+await away("competition.decide", {
+  season: pairSeason,
+  entry: pair.id,
+  status: "Pending",
+});
+await a("competition.decide", {
+  season: pairSeason,
+  entry: pair.id,
+  status: "Approved",
+});
+console.log(
+  "PASS season eligibility, venue allocation, singles scoring, tournament champion and doubles consent",
+);
+
+import { validateResult } from "./competitions.mjs";
+const clubs = [club];
+for (const captain of [home, away]) {
+  await captain("identity.add", { sport: football });
+  clubs.push(
+    (
+      await captain("club.create", {
+        sport: football,
+        name: "Team " + clubs.length,
+      })
+    ).id,
+  );
+}
+for (const kind of ["League", "Tournament"]) {
+  const { id: league } = await a("competition.create", {
+    ...seasonPlan,
+    kind,
+    sport: football,
+    size: 5,
+    title: "Football " + kind,
+  });
+  const view = async () =>
+    (await a("state")).seasons.find((s) => s.id === league);
+  for (const [index, c] of [p, home, away].entries()) {
+    await c("competition.enter", { season: league, club: clubs[index] });
+    const entry = (await view()).entries.find((e) => e.club === clubs[index]);
+    await a("competition.decide", {
+      season: league,
+      entry: entry.id,
+      status: "Approved",
+    });
+  }
+  await a("competition.start", { season: league });
+  const state = await view();
+  assert.equal(state.fixtures.length, kind === "League" ? 3 : 2);
+  assert.equal(
+    state.fixtures.filter((f) => f.status === "Bye").length,
+    kind === "League" ? 0 : 1,
+  );
+  const matchRules = { rules: state.rules, competition_kind: kind };
+  if (kind === "Tournament") {
+    assert.throws(() => validateResult(matchRules, { a: 1, b: 1 }, {}, assert));
+    const score = { a: 1, b: 1 };
+    validateResult(
+      matchRules,
+      score,
+      { decider: "B", explanation: "3-4 on penalties" },
+      assert,
+    );
+    assert.equal(score.decider, "B");
+  } else {
+    assert.equal(
+      new Set(state.fixtures.map((f) => [f.home, f.away].sort().join())).size,
+      3,
+    );
+    assert.equal(state.table.length, 3);
+    const f = state.fixtures[0];
+    await a("competition.assign", {
+      ...assignment,
+      season: league,
+      fixture: f.id,
+      starts: date + "T17:00Z",
+    });
+    const requested = (await view()).fixtures[0];
+    await home(
+      "challenge.respond",
+      { challenge: requested.proposal, status: "Withdrawn" },
+      true,
+    );
+    const entry = state.entries.find((e) => e.id === f.home);
+    const c = [p, home, away][clubs.indexOf(entry.club)];
+    const scheduled = await m("schedule", {
+      challenge: requested.proposal,
+      facility,
+    });
+    await c("challenge.nominate", {
+      game: scheduled.id,
+      club: entry.club,
+      member: (await c("state")).me.community.roster.find(
+        (r) => r.club === entry.club && r.self,
+      ).id,
+    });
+    await m("cancel", { game: scheduled.id });
+    assert.equal((await view()).fixtures[0].status, "Cancelled");
+  }
+}
+for (const sportName of ["Basketball", "Cricket"]) {
+  const sport = catalogue.find((t) => t.name === sportName);
+  const created = await a("competition.create", {
+    ...seasonPlan,
+    sport: sport.id,
+    size: sportName === "Cricket" ? 8 : 3,
+    title: sportName + " Trophy",
+  });
+  const { rules } = (await a("state")).seasons.find((t) => t.id === created.id);
+  assert.throws(() =>
+    validateResult(
+      { rules, competition_kind: "Tournament" },
+      { a: 45, b: 45 },
+      {},
+      assert,
+    ),
+  );
+  assert.equal(rules.ties, sportName === "Cricket");
+}
+console.log(
+  "PASS team season, odd draws, venue cancellation and five sport policies",
+);
 import { progression } from "./progression.mjs";
 assert.equal(progression(2, 2, 0).tier, "Regular");
 assert.equal(progression(1, 0, 1).points, 12);

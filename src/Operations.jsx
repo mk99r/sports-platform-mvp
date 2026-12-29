@@ -1,3 +1,4 @@
+import { Competitions } from "./Competitions";
 import { VenueChallenges } from "./Challenges";
 import { MatchDesk } from "./MatchDesk";
 import React, { useState, useEffect } from "react";
@@ -65,7 +66,12 @@ export function Operations({ db, sign, run, busy, toast }) {
         Facilities: Building2,
         Matches: Trophy,
         ...(admin
-          ? { Venues: MapPin, Users: Users, Settings: Settings }
+          ? {
+              Competitions: Trophy,
+              Venues: MapPin,
+              Users: Users,
+              Settings: Settings,
+            }
           : { Staff: Users }),
         Finance: Wallet,
       }
@@ -173,6 +179,8 @@ export function Operations({ db, sign, run, busy, toast }) {
     </>
   );
   let body;
+  if (admin && view === "Competitions")
+    body = <Competitions db={db} run={run} open={open} />;
   if (view === "Notifications") body = inbox;
 
   const save = (action, data) =>

@@ -28,7 +28,7 @@ export async function challengeState(all, me, i) {
   const player = me.role === "player";
   if ((!i && player) || me.role === "staff") return [];
   const rows = await all(
-    `select c.id,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
+    `select c.id,c.fixture,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
  v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,
  case when g.id is not null then g.status when c.status in ('Proposed','Accepted') and c.starts<=now() then 'Expired' else c.status end status
  from challenges c join sports s on s.id=c.sport join venues v on v.id=c.venue
@@ -136,6 +136,20 @@ export async function challengeAction(
             (me.role === "manager" && me.venue === c.venue)),
       );
     } else check(i && i.sport === c.sport);
+    if (c.fixture) {
+      check(
+        status === "Rejected",
+        "Competition fixtures are managed by the organizer.",
+      );
+      await save("challenges", { status }, c.id);
+      await tell(
+        all,
+        [c.proposer, c.responder],
+        "Venue declined · " + title(c),
+      );
+      await audit({ challenge: c.id, status });
+      return {};
+    }
     const [a, b] = await captains(all, c, check);
     if (status === "Withdrawn")
       check(i.id === a || (c.status === "Accepted" && i.id === b));
@@ -235,6 +249,30 @@ export async function prepareFixture({ one, all, save, check }, me, d) {
       (me.role === "admin" || (me.role === "manager" && me.venue === c.venue)),
     "This proposal cannot be scheduled.",
   );
+  if (c.fixture && !c.host) {
+    const people = await all(
+      `select i.id,p.name,case when f.home=e.id then 'A' else 'B' end side
+ from season_fixtures f join season_entries e on e.id in (f.home,f.away)
+ join sport_identities i on i.id in (e.applicant,e.partner) join profiles p on p.id=i.player
+ where f.id=$1 and e.status='Approved' and i.sport=$2 and p.active and p.role='player' order by i.id for update of i`,
+      c.fixture,
+      c.sport,
+    );
+    check(people.length === 2 * c.side_size, "Entrants no longer eligible.");
+    const ids = people.map((p) => p.id);
+    check(
+      !(await one(
+        "select l.id from challenge_lineup l join matches m on m.id=l.game where l.identity_id=any($1::uuid[]) and m.status!='Cancelled' and m.starts<$2 and m.ends>$3",
+        ids,
+        c.ends,
+        c.starts,
+      )),
+      "Entrant has another fixture at that time.",
+    );
+    await save("challenges", { status: "Scheduled" }, c.id);
+    await tell(all, ids, "Confirm your place in Competitions · " + title(c));
+    return { ...c, people };
+  }
   const targets = await captains(all, c, check);
   check(
     !(await one(
