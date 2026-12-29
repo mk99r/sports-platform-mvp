@@ -149,9 +149,7 @@ export function Detail({ db, g, go, back, run, busy }) {
         Back
       </button>
       <div className="matchHead" data-sport={g.sport}>
-        <span className="kicker">
-          {availability(g)} · {g.skill}
-        </span>
+        <span className="kicker">{availability(g)} · Friendly</span>
         <h1>
           {g.sport} · {g.format}
         </h1>

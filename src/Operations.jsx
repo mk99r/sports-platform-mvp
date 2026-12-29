@@ -25,7 +25,7 @@ import {
   Activity,
 } from "lucide-react";
 import { Logo, Field, Toggle, Form, Metrics, Empty } from "./ui";
-import { levels, day, date, time, money, sum, options, status } from "./domain";
+import { day, date, time, money, sum, options, status } from "./domain";
 export function Operations({ db, sign, run, busy, toast }) {
   const [page, P] = useState(""),
     [selected, S] = useState(""),
@@ -111,7 +111,7 @@ export function Operations({ db, sign, run, busy, toast }) {
     <div className="controls">
       {filter("date", "Date", null, "date")}
       {filter("venue", "Venue", options(venues))}
-      {filter("skill", "Level", levels)}
+
       {filter("format", "Format", [...new Set(games.map((x) => x.format))])}
       <button onClick={() => F({})}>Clear</button>
     </div>
@@ -367,7 +367,7 @@ export function Operations({ db, sign, run, busy, toast }) {
             <summary>Match settings</summary>
             <Field name="minimum" type="number" value={edit.minimum ?? 1} />
             <Field name="capacity" type="number" value={edit.capacity ?? 1} />
-            <Field name="skill" items={levels} value={edit.skill} />
+
             <Field
               name="cutoff"
               label="Close registration (minutes before)"

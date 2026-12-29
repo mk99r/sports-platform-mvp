@@ -141,7 +141,7 @@ if (
                 ? 16
                 : 6,
             price: football ? 35 + i * 5 : 30,
-            skill: ["All levels", "Intermediate", "Advanced"][i % 3],
+            skill: "All levels",
             status: "Open",
           })
         ).id;
@@ -228,4 +228,14 @@ if (local) {
       "insert into schema_migrations(version) values ('002_racket_sports') returning version",
     );
   });
+  const { fillDemoSchedule } = await import("./friendlies.mjs");
+  const refresh = () => transaction((q) => fillDemoSchedule(q));
+  await refresh();
+  setInterval(
+    () =>
+      refresh().catch((e) =>
+        console.error("Demo schedule refresh failed", e.code),
+      ),
+    60000,
+  ).unref();
 }

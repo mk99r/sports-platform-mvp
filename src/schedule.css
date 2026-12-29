@@ -127,10 +127,7 @@
   font-weight: 680;
   color: white;
 }
-.athlete .calendarBar .periodToggle {
-  flex: 0 0 56px;
-  border: 1px solid #1c4153;
-}
+
 .athlete .calendarBar .nudge {
   display: none;
 }
@@ -230,7 +227,7 @@
   width: 15px;
   color: #a2b4cd;
 }
-.matchStrip .matchLevel {
+.matchStrip .matchAttendance {
   display: none;
 }
 @media (min-width: 650px) {
@@ -241,7 +238,7 @@
     padding: 11px 17px;
     gap: 20px;
   }
-  .matchStrip .matchLevel {
+  .matchStrip .matchAttendance {
     display: grid;
     font-size: 14px;
   }
@@ -324,4 +321,41 @@
   .athlete .matchFeed .sportStrip button {
     padding-inline: 1px;
   }
+}
+
+.matchFeed .calendarBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #030e20;
+  padding-block: 9px;
+  box-shadow: 0 6px 12px -10px #000;
+}
+.matchFeed .calendarTrack {
+  flex: 1;
+}
+.athlete .dayGroup {
+  display: flow-root;
+}
+.athlete .dayGroup h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: #c2d6ed;
+  margin: 13px 0;
+}
+.dayGroup h2::before,
+.dayGroup h2::after {
+  content: "";
+  height: 1px;
+  background: #253750;
+  flex: 1;
+}
+.athlete .dayGroup:last-child {
+  min-height: calc(100dvh - 155px);
+}
+.athlete .dayGroup p {
+  justify-content: center;
 }

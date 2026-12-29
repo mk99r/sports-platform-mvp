@@ -31,3 +31,9 @@ Return to a navigation item to fetch fresh data after actions in another browser
 - If a forced exit leaves a database lock, first verify that no instance is using that directory. Preserve it for recovery. Use a fresh directory for a new demo. Never run multiple instances against the same PGlite files.
 - Local password recovery prints a one-use code in the server terminal, valid for 15 minutes. The reset form needs the same email and a new password of at least eight characters.
 - Windows PowerShell can run `npm.cmd` if script execution is restricted. Do not use the Vite development server alone. The Express process serves the built UI and API together.
+
+## Friendly schedule
+
+Home opens on Today in Dubai time. Swipe the calendar or tap a date to jump to its divider. Scroll the list in either direction to update the selected date. All friendlies are open to every tier.
+
+The local Kick Sports demo fills the next two weeks once per Dubai date using free slots on the five seeded facilities. It aims for three upcoming sessions per sport per day. Past times, closures, reserved slots and previously cancelled times are skipped. Games disappear from the upcoming list as they start. Hosted databases receive no automatic fixtures.

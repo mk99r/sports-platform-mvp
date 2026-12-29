@@ -276,9 +276,9 @@ export async function operate({ one, all, save }, me, action, d, check) {
       minimum: num.min(1),
       capacity: num.min(1),
       price: money,
-      skill: str,
       status: z.enum(["Draft", "Open"]),
     });
+    data.skill = "All levels";
     const f = await one(
       "select f.*,a.opens,a.closes from facilities f join facility_availability a on a.facility=f.id join venues v on f.venue=v.id join sports s on f.sport=s.id where f.id=$1 and f.active and v.active and s.active for update of f",
       data.facility,

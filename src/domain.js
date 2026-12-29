@@ -1,4 +1,3 @@
-export const levels = ["All levels", "Beginner", "Intermediate", "Advanced"];
 export const date = (x) =>
   new Date(+new Date(x) + 14400000).toISOString().slice(0, 10);
 export const time = (x) =>

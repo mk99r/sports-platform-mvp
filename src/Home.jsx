@@ -6,7 +6,6 @@ import {
   Crown,
   ChevronRight,
   ChevronLeft,
-  CalendarDays,
   Users,
   X,
   Check,
@@ -14,7 +13,7 @@ import {
 } from "lucide-react";
 import { SportIcon } from "./Hub";
 import { availability, canJoin } from "./Play";
-import { date, day, time, money, levels, options } from "./domain";
+import { date, day, time, money, options } from "./domain";
 import { Empty, Field } from "./ui";
 import "./schedule.css";
 
@@ -132,13 +131,7 @@ function Toolbar({ db, filters, update }) {
               value={filters.venue}
               items={[["", "All venues"], ...options(db.venues)]}
             />
-            <Field
-              optional
-              name="skill"
-              label="Skill level"
-              value={filters.skill}
-              items={[["", "Any level"], ...levels]}
-            />
+
             <Field
               optional
               name="period"
@@ -196,14 +189,6 @@ function Calendar({ days, selected, onSelect }) {
   return (
     <div className="calendarBar">
       <button
-        className="periodToggle"
-        aria-pressed={!selected}
-        onClick={() => onSelect("")}
-      >
-        <CalendarDays />
-        14 days
-      </button>
-      <button
         className="nudge"
         aria-label="Earlier dates"
         onClick={() => move(-1)}
@@ -224,7 +209,7 @@ function Calendar({ days, selected, onSelect }) {
               key={key}
               aria-label={label}
               aria-pressed={selected === key}
-              onClick={() => onSelect(selected === key ? "" : key)}
+              onClick={() => onSelect(key)}
             >
               <span>{i === 0 ? "Today" : label.slice(0, 3)}</span>
               <b>{label.slice(4)}</b>
@@ -242,7 +227,7 @@ function Calendar({ days, selected, onSelect }) {
     </div>
   );
 }
-function Strip({ game: g, open, booking, all }) {
+function Strip({ game: g, open, booking }) {
   const status =
     booking?.status === "Confirmed"
       ? "Booked"
@@ -263,8 +248,8 @@ function Strip({ game: g, open, booking, all }) {
           {g.club} · {g.pitch}
         </small>
       </span>
-      <span className="matchLevel">
-        {g.skill}
+      <span className="matchAttendance">
+        Friendly
         <small>
           <Users />
           {g.count}/{g.capacity} joined
@@ -296,9 +281,48 @@ export function Home({ db, open, selection, setSelection }) {
     sports.find((s) => s.name === selection.sport)?.name ||
     sports[0]?.name ||
     "";
-  const selected = days.some((t) => date(t) === selection.date)
-    ? selection.date
-    : "";
+  const feed = useRef(null);
+  const [selected, selectDay] = useState(() => date(now));
+  const today = date(now);
+  function jumpTo(key) {
+    const target = feed.current.querySelector('[data-day="' + key + '"]');
+    if (!target) return;
+    const height = feed.current.querySelector(".calendarBar").offsetHeight;
+    window.scrollTo({
+      top: scrollY + target.getBoundingClientRect().top - height - 2,
+      behavior: "instant",
+    });
+    selectDay(key);
+  }
+  useEffect(() => {
+    const root = feed.current;
+    const calendar = root.querySelector(".calendarBar");
+    let frame = 0;
+    function sync() {
+      frame = 0;
+      const line = calendar.getBoundingClientRect().bottom + 12;
+      let active = today;
+      for (const group of root.querySelectorAll("[data-day]")) {
+        if (group.getBoundingClientRect().top > line) break;
+        active = group.dataset.day;
+      }
+      selectDay(active);
+    }
+    const request = () => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    };
+    request();
+    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener("resize", request);
+    const observer = new ResizeObserver(request);
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", request);
+      window.removeEventListener("resize", request);
+    };
+  }, [today, sport, selection.filters]);
   const filters = selection.filters || {};
   const set = (patch) => setSelection((prev) => ({ ...prev, ...patch }));
   const groups = new Map(days.map((t) => [date(t), []]));
@@ -318,10 +342,8 @@ export function Home({ db, open, selection, setSelection }) {
     const key = date(start),
       hour = Number(time(start).slice(0, 2));
     if (
-      (selected && key !== selected) ||
       (sport && sport !== g.sport) ||
-      (filters.venue && filters.venue !== g.venue) ||
-      (filters.skill && filters.skill !== g.skill)
+      (filters.venue && filters.venue !== g.venue)
     )
       continue;
     if (
@@ -341,7 +363,7 @@ export function Home({ db, open, selection, setSelection }) {
     total++;
   }
   return (
-    <div className="matchFeed">
+    <div ref={feed} className="matchFeed">
       <Toolbar
         db={db}
         filters={filters}
@@ -359,11 +381,7 @@ export function Home({ db, open, selection, setSelection }) {
           </button>
         ))}
       </div>
-      <Calendar
-        days={days}
-        selected={selected}
-        onSelect={(date) => set({ date })}
-      />
+      <Calendar days={days} selected={selected} onSelect={jumpTo} />
       <div className="feedTitle">
         <h1>Upcoming matches</h1>
         <small aria-live="polite">
@@ -372,13 +390,14 @@ export function Home({ db, open, selection, setSelection }) {
       </div>
       {days.map((t) => {
         const rows = groups.get(date(t));
-        if (!rows.length) return null;
+        if (!total) return null;
         return (
-          <div className="dayGroup" key={t}>
+          <div className="dayGroup" data-day={date(t)} key={t}>
             <h2>
               {t === days[0] ? "Today · " : t === days[1] ? "Tomorrow · " : ""}
               {day(t)}
             </h2>
+            {!rows.length && <p>No matches for this day.</p>}{" "}
             {rows
               .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts))
               .map((g) => (
@@ -397,7 +416,7 @@ export function Home({ db, open, selection, setSelection }) {
           No matches for this selection.
           <br />
           <button className="link" onClick={() => setSelection({ sport })}>
-            Clear filters and dates
+            Clear filters
           </button>
         </Empty>
       )}

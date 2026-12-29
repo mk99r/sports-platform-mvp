@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
-import { date, time, day, money, levels, options } from "./domain";
+import { date, time, day, money, options } from "./domain";
 import { Field, Empty } from "./ui";
 export const canJoin = (g) =>
   g.available &&
@@ -29,7 +29,7 @@ export function GameRow({ g, open, label }) {
         <small>
           {g.club} · {g.pitch}
         </small>
-        <small>{g.skill}</small>
+        <small>Friendly</small>
         <span className="places">
           {Array.from({ length: Math.min(g.capacity, 20) }, (_, i) => (
             <i
@@ -139,7 +139,6 @@ export function Play({ db, filters, F, open }) {
             ...new Set(venues.map((v) => v.location)),
           ])}
           {field("format", "Format", [...new Set(future.map((g) => g.format))])}
-          {field("skill", "Level", levels)}
         </div>
       </details>
       <div className="row">

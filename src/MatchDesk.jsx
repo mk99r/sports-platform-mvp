@@ -38,8 +38,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           <>
             <p>
               <Users />
-              {g.skill} · {g.count}/{g.capacity} registered · Minimum{" "}
-              {g.minimum}
+              Friendly · {g.count}/{g.capacity} registered · Minimum {g.minimum}
             </p>
             <progress max={g.capacity} value={g.count} />
             <p>

@@ -209,6 +209,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await click("Football");
   await page.locator("summary").click();
   await page.locator("[name=date]").fill(day);
+  await page.locator("[name=format]").selectOption("Final spot");
   await page.locator("[name=from]").fill("20:00");
   await expect(page.getByText("0 games")).toBeVisible();
   await page.locator("[name=from]").fill("18:00");
@@ -336,9 +337,27 @@ test("two weeks of real schedule data, sport, date and toolbar filters", async (
   await expect(
     page.locator(".feature,.recordCard,.venueCard,.sunsetCard"),
   ).toHaveCount(0);
-  await page.locator(".calendarTrack button").nth(1).click();
-  await expect(page.locator(".dayGroup")).toHaveCount(1);
-  await click("14 days");
+
+  const track = page.locator(".calendarTrack button");
+  await expect(track.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "14 days" })).toHaveCount(0);
+  await expect(page.locator(".dayGroup")).toHaveCount(14);
+  await track.nth(5).click();
+  await expect(track.nth(5)).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(track.first()).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() =>
+    window.scrollBy(
+      0,
+      document.querySelectorAll(".dayGroup")[1].getBoundingClientRect().top -
+        76,
+    ),
+  );
+  await expect(track.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await track.last().click();
+  await expect(track.last()).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(track.first()).toHaveAttribute("aria-pressed", "true");
   await click("Filter matches");
   await page.locator("[name=period]").selectOption("morning");
   await click("Apply filters");
@@ -367,8 +386,23 @@ test("five sports and read-only player tier", async ({ page }) => {
     "Badminton",
     "Tennis",
   ]);
-  for (const sport of ["Badminton", "Tennis"]) {
+  for (const sport of [
+    "Football",
+    "Basketball",
+    "Cricket",
+    "Badminton",
+    "Tennis",
+  ]) {
     await click(sport);
+    expect(
+      await page
+        .locator(".dayGroup")
+        .evaluateAll((groups) =>
+          groups
+            .slice(1)
+            .every((g) => g.querySelectorAll(".matchStrip").length >= 3),
+        ),
+    ).toBe(true);
     await expect(page.locator(".matchStrip").first()).toContainText(sport);
   }
   await click("Profile");
