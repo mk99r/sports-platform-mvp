@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { SportIcon } from "./Hub";
 import { availability, canJoin } from "./Play";
-import { date, day, time, money, options } from "./domain";
+import { date, day, time, options } from "./domain";
 import { Empty, Field } from "./ui";
 import "./schedule.css";
 
@@ -227,7 +227,14 @@ function Calendar({ days, selected, onSelect }) {
     </div>
   );
 }
-function Strip({ game: g, open, booking }) {
+function venueLabel(game) {
+  const location = game.location?.replace(
+    /^Ras Al Khaimah(?:,\s*UAE)?$/i,
+    "RAK",
+  );
+  return [game.club, location].filter(Boolean).join(" · ");
+}
+function Strip({ game: g, open, booking, showVenue }) {
   const status =
     booking?.status === "Confirmed"
       ? "Booked"
@@ -244,8 +251,13 @@ function Strip({ game: g, open, booking }) {
           {g.sport} · {g.format}
         </b>
         <small>
-          <MapPin />
-          {g.club} · {g.pitch}
+          {showVenue && (
+            <>
+              <MapPin />
+              {venueLabel(g)} ·{" "}
+            </>
+          )}
+          {g.pitch}
         </small>
       </span>
       <span className="matchAttendance">
@@ -255,13 +267,10 @@ function Strip({ game: g, open, booking }) {
           {g.count}/{g.capacity} joined
         </small>
       </span>
-      <span className="cost">
-        <b>{money(g.price)}</b>
-        <small data-state={status}>
-          {!booking && canJoin(g) && remaining > 0
-            ? remaining + " left"
-            : status}
-        </small>
+      <span className="spotStatus" data-state={status}>
+        {!booking && canJoin(g) && remaining > 0
+          ? remaining + (remaining === 1 ? " spot open" : " spots open")
+          : status}
       </span>
       <ChevronRight />
     </button>
@@ -391,12 +400,20 @@ export function Home({ db, open, selection, setSelection }) {
       {days.map((t) => {
         const rows = groups.get(date(t));
         if (!total) return null;
+        const sharedVenue =
+          rows.length > 0 && rows.every((g) => g.venue === rows[0].venue);
         return (
           <div className="dayGroup" data-day={date(t)} key={t}>
             <h2>
               {t === days[0] ? "Today · " : t === days[1] ? "Tomorrow · " : ""}
               {day(t)}
             </h2>
+            {sharedVenue && (
+              <div className="dayVenue">
+                <MapPin aria-hidden="true" />
+                {venueLabel(rows[0])}
+              </div>
+            )}
             {!rows.length && <p>No matches for this day.</p>}{" "}
             {rows
               .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts))
@@ -404,6 +421,7 @@ export function Home({ db, open, selection, setSelection }) {
                 <Strip
                   key={g.id}
                   game={g}
+                  showVenue={!sharedVenue}
                   open={open}
                   booking={bookings.get(g.id)}
                 />

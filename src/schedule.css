@@ -211,17 +211,31 @@
 .matchStrip .start b {
   font-size: 16px;
 }
-.matchStrip .cost {
-  justify-items: end;
+.dayVenue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 9px 3px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #e1edf9;
 }
-.matchStrip .cost small {
-  color: #00e5ef;
+.dayVenue svg {
+  width: 16px;
+  height: 16px;
+  color: var(--lime);
+}
+.matchStrip .spotStatus {
+  color: #ffcd85;
+  font-size: clamp(12px, 3.3vw, 15px);
+  text-align: end;
   font-weight: 650;
 }
-.matchStrip
-  .cost
-  :is([data-state="Closed"], [data-state="Full"], [data-state="Waiting"]) {
-  color: #ffcd85;
+.matchStrip .spotStatus:is([data-state="Open"], [data-state="Almost full"]) {
+  color: #59e69b;
+}
+.matchStrip .spotStatus[data-state="Booked"] {
+  color: #ff727b;
 }
 .matchStrip > svg {
   width: 15px;

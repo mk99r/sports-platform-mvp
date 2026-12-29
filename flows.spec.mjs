@@ -237,6 +237,20 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await scan("receipt");
   await page.reload();
   await expect(page.getByText(/Booking reference/)).toBeVisible();
+  await click("Home");
+  const booked = page.locator(".matchStrip").filter({ hasText: "Final spot" });
+  await expect(booked.locator(".spotStatus")).toHaveText("Booked");
+  await expect(booked.locator(".spotStatus")).toHaveCSS(
+    "color",
+    "rgb(255, 114, 123)",
+  );
+  await expect(page.locator(".matchFeed")).not.toContainText("AED");
+  const group = page.locator(".dayGroup").filter({ hasText: "Final spot" });
+  await expect(group.locator(".dayVenue")).toHaveText("Kick Sports · RAK");
+  await expect(group.getByText(/Kick Sports/)).toHaveCount(1);
+  await expect(
+    group.locator('.spotStatus[data-state="Open"]').first(),
+  ).toHaveCSS("color", "rgb(89, 230, 155)");
   expect(errors).toEqual([]);
   await admin.dispose();
   await other.dispose();
