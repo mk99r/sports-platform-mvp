@@ -399,6 +399,129 @@ assert(
 );
 console.log("PASS manual receipts, refunds and duplicate prevention");
 
+const home = client(),
+  away = client();
+for (const [c, name] of [
+  [home, "Ace"],
+  [away, "Rally"],
+]) {
+  await c("register", {
+    name,
+    email: name + key + "@example.com",
+    password,
+    sport: tennis,
+  });
+  await c("club.create", { name, sport: tennis });
+}
+const homeState = (await home("state")).me,
+  awayState = (await away("state")).me;
+const host = homeState.teams[0].id,
+  guestClub = awayState.teams[0].id;
+const offer = {
+  host,
+  guest: guestClub,
+  venue,
+  starts: date + "T07:00Z",
+  duration: 60,
+  price: 25,
+  size: 1,
+};
+await home("challenge.propose", { ...offer, guest: host }, true);
+await home("challenge.propose", { ...offer, guest: club }, true);
+await home("challenge.propose", { ...offer, size: 5 }, true);
+const { id: challenge } = await home("challenge.propose", offer);
+const accept = { challenge, status: "Accepted" };
+await home("challenge.respond", accept, true);
+await away("challenge.respond", accept);
+await away("challenge.respond", accept, true);
+assert(!(await m("state")).games.some((g) => g.challenge === challenge));
+assert((await m("state")).challenges.some((c) => c.id === challenge));
+assert(!(await q("state")).challenges.length);
+const court = await m("facility", {
+  ...data,
+  name: "Challenge court",
+  sport: tennis,
+});
+await m("schedule", { challenge, facility }, true);
+const fixture = { challenge, facility: court.id, referee: users[0].id };
+const { id: match } = await m("schedule", fixture);
+await m("schedule", fixture, true);
+await m(
+  "schedule",
+  {
+    ...plan,
+    facility: court.id,
+    starts: offer.starts,
+    ends: date + "T08:00Z",
+    deadline: offer.starts,
+  },
+  true,
+);
+assert(!(await p("state")).games.some((g) => g.id === match));
+const place = { game: match, price: 25 };
+await home("join", place, true);
+const nomination = {
+  game: match,
+  club: host,
+  member: homeState.community.roster[0].id,
+};
+await away("challenge.nominate", nomination, true);
+await independent("club.join", { code: homeState.teams[0].invite_code });
+await independent("club.join", { code: awayState.teams[0].invite_code });
+const dual = (await independent("state")).me.community.roster.filter(
+  (r) => r.self,
+);
+await home("challenge.nominate", {
+  ...nomination,
+  member: dual.find((r) => r.club === host).id,
+});
+await away(
+  "challenge.nominate",
+  {
+    game: match,
+    club: guestClub,
+    member: dual.find((r) => r.club === guestClub).id,
+  },
+  true,
+);
+await independent("club.leave", { club: host });
+await independent("join", place, true);
+await home("challenge.nominate", nomination);
+await away("challenge.nominate", {
+  game: match,
+  club: guestClub,
+  member: awayState.community.roster[0].id,
+});
+assert((await home("join", { ...place, fail: true })).failed);
+const firstSeat = await home("join", place);
+await home("leave", { game: match, booking: firstSeat.id });
+assert.equal(
+  (await home("state")).bookings.find((b) => b.id === firstSeat.id).payment,
+  "Refunded",
+);
+await home("join", place, true);
+await home("challenge.nominate", nomination);
+const aSeat = await home("join", place);
+await m("status", { game: match, status: "Confirmed" }, true);
+const bSeat = await away("join", place);
+await m("status", { game: match, status: "Confirmed" });
+await s("check", { game: match, booking: aSeat.id, side: "B" }, true);
+await s("check", { game: match, booking: aSeat.id, side: "A" });
+await m("score", { game: match, a: 2, b: 1 }, true);
+await s("check", { game: match, booking: bSeat.id, side: "B" });
+await m("score", { game: match, a: 2, b: 1 });
+const finished = (await away("state")).challenges.find(
+  (c) => c.id === challenge,
+);
+assert.equal(finished.status, "Completed");
+assert.equal(finished.lineup.filter((l) => l.confirmed).length, 2);
+assert.equal(finished.a, 2);
+assert.equal((await home("state")).stats[0].outcome, "Win");
+assert.equal((await away("state")).stats[0].outcome, "Loss");
+console.log(
+  "PASS challenge permissions, venue schedule, nominations, side locks and verified team result",
+);
+
 import { progression } from "./progression.mjs";
 assert.equal(progression(2, 2, 0).tier, "Regular");
 assert.equal(progression(1, 0, 1).points, 12);

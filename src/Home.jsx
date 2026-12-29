@@ -342,6 +342,7 @@ export function Home({ db, open, selection, setSelection }) {
   );
   let total = 0;
   for (const g of db.games) {
+    if (g.challenge) continue;
     const start = Date.parse(g.starts);
     if (
       start <= now ||

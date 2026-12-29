@@ -88,12 +88,21 @@ export function Player({
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [view, id]);
-  const pending = me.community.requests.filter(
-    (r) =>
-      r.status === "Pending" &&
-      ((r.mine && r.kind === "Invite") ||
-        (!r.mine && r.kind === "Application")),
-  ).length;
+  const pending =
+    db.challenges.filter(
+      (c) =>
+        (c.status === "Proposed" &&
+          me.teams.some((t) => t.role === "Captain" && t.id === c.guest)) ||
+        (c.status === "Open" &&
+          Date.parse(c.starts) > Date.now() &&
+          c.lineup.some((l) => l.self && !l.confirmed)),
+    ).length +
+    me.community.requests.filter(
+      (r) =>
+        r.status === "Pending" &&
+        ((r.mine && r.kind === "Invite") ||
+          (!r.mine && r.kind === "Application")),
+    ).length;
   const open = (game) => go("Details", game.id);
   const props = { db, go, open, run, busy, upcoming };
   return (
@@ -202,7 +211,7 @@ export function Player({
                 <TeamInbox db={db} run={run} />
                 {pending > 0 && (
                   <button onClick={() => go("Profile")}>
-                    Manage {me.identity.name} teams
+                    Manage {me.identity.name} teams & challenges
                   </button>
                 )}
                 {upcoming

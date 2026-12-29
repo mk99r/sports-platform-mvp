@@ -61,3 +61,9 @@ Open Profile in two separate browser profiles with players in the same sport. In
 For an invitation, share the individual player code under the teams section or opt into discovery under Find a team. A captain can send an invitation under Manage team and Invite a player. Respond in Profile or Notifications. Join code remains a separate reusable way to join directly. Only share a join code with people who should have immediate access.
 
 Team permissions follow the active sport. A captain must transfer control to another active member before leaving. Removing a member preserves their past matches.
+
+## Team challenges
+
+Use two player accounts and a manager in separate browser profiles. For a short demo, create two Badminton teams and select 1v1. In Profile, choose Challenge a team, pick an opponent and propose a future Dubai time and AED per player. The opponent accepts in Profile. A venue manager opens Schedule, chooses a free matching court and schedules the fixture. A conflicting slot leaves the request pending venue approval.
+
+Each captain nominates one player in Profile. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. Publish a score and view the final result under challenges on both profiles. For larger formats repeat nominations and confirmations until both sides are full.

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { date, day, time } from "./domain";
 import { Field, Form } from "./ui";
+import { Challenges } from "./Challenges";
 import { ProfileTeams } from "./ProfileTeams";
 import { SportSwitcher } from "./SportSwitcher";
 import "./profile.css";
@@ -331,6 +332,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
             </div>
           )}
         </div>
+        <Challenges db={db} run={run} open={open} />
         <ProfileTeams db={db} run={run} />
         <div className="pastGames">
           <h2>{me.identity.name} match history</h2>

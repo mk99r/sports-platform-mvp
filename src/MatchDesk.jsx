@@ -82,7 +82,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           </p>
           {owner && !done && (
             <div className="chips">
-              {g.status !== "In progress" && (
+              {!g.challenge && g.status !== "In progress" && (
                 <button onClick={() => schedule(g)}>Edit slot</button>
               )}
               {live &&
@@ -91,21 +91,23 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   Open: ["Draft", "Confirmed"],
                   Confirmed: ["In progress"],
                   "In progress": [],
-                }[g.status].map((x) => (
-                  <button
-                    key={x}
-                    onClick={() => change("status", { status: x })}
-                  >
-                    {
+                }[g.status]
+                  .filter((x) => !g.challenge || x !== "Draft")
+                  .map((x) => (
+                    <button
+                      key={x}
+                      onClick={() => change("status", { status: x })}
+                    >
                       {
-                        Draft: "Unpublish",
-                        Open: "Publish",
-                        Confirmed: "Confirm match",
-                        "In progress": "Start match",
-                      }[x]
-                    }
-                  </button>
-                ))}
+                        {
+                          Draft: "Unpublish",
+                          Open: "Publish",
+                          Confirmed: "Confirm match",
+                          "In progress": "Start match",
+                        }[x]
+                      }
+                    </button>
+                  ))}
               <button
                 onClick={() =>
                   confirm("Cancel slot and issue refunds?") && change("cancel")
@@ -120,6 +122,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
               <b>
                 {x.name || x.customer}
                 <small>
+                  {g.challenge && "Side " + x.side + " · "}
                   {x.status} · {x.method} {x.payment}{" "}
                   {x.amount && money(x.amount)}
                 </small>
@@ -130,7 +133,12 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   x.status === "Confirmed" && (
                     <div className="chips">
                       {live &&
-                        ["A", "B"].map((side) => (
+                        (g.challenge
+                          ? g.status === "Open"
+                            ? []
+                            : [x.side]
+                          : ["A", "B"]
+                        ).map((side) => (
                           <button
                             key={side}
                             onClick={() =>

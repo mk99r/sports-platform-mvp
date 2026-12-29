@@ -125,7 +125,9 @@ export function Detail({ db, g, go, back, run, busy }) {
   const { bookings, results, roster, videos } = db;
   const b = bookings.find((x) => x.game === g.id && x.status !== "Cancelled");
   const last = bookings.find((x) => x.game === g.id);
-  const available = canJoin(g),
+  const available =
+      canJoin(g) &&
+      (!g.challenge || db.me.identity.sport === g.sport_id || !!b),
     full = g.count >= g.capacity;
   const result = results.find((x) => x.game === g.id),
     video = videos.find((x) => x.game === g.id);
@@ -220,9 +222,18 @@ export function Detail({ db, g, go, back, run, busy }) {
                 ? "Review booking"
                 : b?.status || "Booking rules"}
             </h2>
+            {g.challenge && (
+              <p className="casualNotice">
+                Team fixture ·{" "}
+                {b
+                  ? "Assigned side " + b.side
+                  : "Confirm your own nominated place for " + g.sport + "."}
+              </p>
+            )}
             {b?.participation === "legacy" ? (
               <p>Archived result · No sporting credit</p>
             ) : (
+              !g.challenge &&
               casual && (
                 <div className="casualNotice">
                   <strong>Casual only</strong> · This friendly won’t affect your{" "}
@@ -310,7 +321,7 @@ export function Detail({ db, g, go, back, run, busy }) {
                 </button>
               ) : (
                 <button className="primary" onClick={() => set(true)}>
-                  Join match
+                  {g.challenge ? "Review my place" : "Join match"}
                 </button>
               ))}
             {b?.payment && (

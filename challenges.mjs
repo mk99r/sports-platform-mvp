@@ -1,0 +1,269 @@
+import { z } from "zod";
+const id = z.uuid();
+const title = (c) =>
+  c.host_name + " vs " + c.guest_name + " · " + c.side_size + "v" + c.side_size;
+async function tell(all, targets, message) {
+  await all(
+    "insert into notifications(player,identity_id,message) select player,id,$2 from sport_identities where id=any($1::uuid[])",
+    targets,
+    message,
+  );
+}
+async function captains(all, c, check) {
+  const rows = await all(
+    `select m.club,i.id from clubs t join club_members m on m.club=t.id and m.role='Captain' and m.left_at is null
+ join sport_identities i on i.id=m.identity_id and i.sport=t.sport join profiles p on p.id=i.player and p.role='player' and p.active
+ where t.sport=$1 and t.id in ($2,$3) order by t.id for update of t,m`,
+    c.sport,
+    c.host,
+    c.guest,
+  );
+  check(
+    rows.length === 2 && rows[0].id !== rows[1].id,
+    "Choose two teams with different active captains.",
+  );
+  return [c.host, c.guest].map((t) => rows.find((r) => r.club === t).id);
+}
+export async function challengeState(all, me, i) {
+  const player = me.role === "player";
+  if ((!i && player) || me.role === "staff") return [];
+  const rows = await all(
+    `select c.id,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
+ v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,
+ case when g.id is not null then g.status when c.status in ('Proposed','Accepted') and c.starts<=now() then 'Expired' else c.status end status
+ from challenges c join sports s on s.id=c.sport join venues v on v.id=c.venue
+ left join matches g on g.challenge=c.id left join facilities f on f.id=g.facility left join match_results r on r.game=g.id
+ where ` +
+      (player
+        ? `c.sport=$1 and exists(select 1 from club_members m where m.identity_id=$2 and m.club in (c.host,c.guest) and m.left_at is null)`
+        : "c.status='Accepted' and c.starts>now()" +
+          (me.role === "manager" ? " and c.venue=$1" : "")) +
+      " order by c.starts desc",
+    ...(player ? [i.sport, i.id] : me.role === "manager" ? [me.venue] : []),
+  );
+  if (player) {
+    const games = rows.map((c) => c.game).filter(Boolean);
+    const lineup = games.length
+      ? await all(
+          `select l.id,l.game,l.member,l.side,l.name,l.identity_id=$1 as self,l.booking is not null as confirmed
+ from challenge_lineup l where l.game=any($2::uuid[]) order by l.side,l.name`,
+          i.id,
+          games,
+        )
+      : [];
+    for (const c of rows) c.lineup = lineup.filter((l) => l.game === c.game);
+  }
+  return rows;
+}
+
+export async function challengeAction(
+  { one, all, save, check, audit },
+  me,
+  i,
+  action,
+  d,
+) {
+  if (action === "challenge.propose") {
+    check(i);
+    const host = id.parse(d.host),
+      guest = id.parse(d.guest),
+      venue = id.parse(d.venue);
+    const starts = z.coerce.date().parse(d.starts);
+    const ends = new Date(
+      +starts +
+        60000 * z.coerce.number().int().min(15).max(240).parse(d.duration),
+    );
+    const side_size = z.coerce.number().int().positive().parse(d.size);
+    const price = z.coerce
+      .number()
+      .nonnegative()
+      .max(999999)
+      .multipleOf(0.01)
+      .parse(d.price);
+    check(
+      host !== guest && starts > Date.now(),
+      "Choose another team and a future start.",
+    );
+    const names = await one(
+      `select a.name host_name,b.name guest_name from clubs a join clubs b on b.sport=a.sport join sports s on s.id=a.sport where a.id=$1 and b.id=$2 and s.id=$3 and s.active and $4=any(s.side_sizes)`,
+      host,
+      guest,
+      i.sport,
+      side_size,
+    );
+    check(names, "Choose teams and a format in your active sport.");
+    check(
+      await one(
+        "select f.id from facilities f join venues v on v.id=f.venue where f.venue=$1 and f.sport=$2 and v.active and f.active and f.capacity>=$3",
+        venue,
+        i.sport,
+        2 * side_size,
+      ),
+      "No suitable facility at this venue.",
+    );
+    const proposal = {
+      host,
+      guest,
+      venue,
+      starts,
+      ends,
+      side_size,
+      price,
+      sport: i.sport,
+      proposer: i.id,
+      ...names,
+    };
+    const [a, b] = await captains(all, proposal, check);
+    check(a === i.id);
+    const c = await save("challenges", proposal);
+    await tell(all, [b], "Challenge invitation · " + title(c));
+    await audit({ challenge: c.id });
+    return { id: c.id };
+  }
+  if (action === "challenge.respond") {
+    const c = await one(
+      "select * from challenges where id=$1 and starts>now() and status in ('Proposed','Accepted') for update",
+      id.parse(d.challenge),
+    );
+    check(c, "Challenge expired or already resolved.");
+    const status = z
+      .enum(["Accepted", "Declined", "Withdrawn", "Rejected"])
+      .parse(d.status);
+    if (status === "Rejected") {
+      check(
+        c.status === "Accepted" &&
+          (me.role === "admin" ||
+            (me.role === "manager" && me.venue === c.venue)),
+      );
+    } else check(i && i.sport === c.sport);
+    const [a, b] = await captains(all, c, check);
+    if (status === "Withdrawn")
+      check(i.id === a || (c.status === "Accepted" && i.id === b));
+    else if (status !== "Rejected")
+      check(c.status === "Proposed" && i.id === b && i.id !== c.proposer);
+    await save(
+      "challenges",
+      { status, ...(status === "Accepted" ? { responder: i.id } : {}) },
+      c.id,
+    );
+    await tell(all, [a, b], title(c) + " · " + status);
+    await audit({ challenge: c.id, status });
+    return {};
+  }
+  check(i && ["challenge.nominate", "challenge.release"].includes(action));
+  const g = await one(
+    `select m.id,c.host,c.guest,c.side_size,m.format from matches m join challenges c on c.id=m.challenge
+ where m.id=$1 and m.sport_id=$2 and m.status='Open' and m.deadline>now() for update of m`,
+    id.parse(d.game),
+    i.sport,
+  );
+  check(g, "Lineup changes are closed.");
+  const club = id.parse(d.club),
+    side = club === g.host ? "A" : "B";
+  check([g.host, g.guest].includes(club));
+  const captain = await one(
+    "select id from club_members where club=$1 and role='Captain' and identity_id=$2 and left_at is null for update",
+    club,
+    i.id,
+  );
+  if (action === "challenge.release") {
+    const row = await one(
+      "select * from challenge_lineup where id=$1 and game=$2 and side=$3 and booking is null",
+      id.parse(d.entry),
+      g.id,
+      side,
+    );
+    check(
+      row && (captain || row.identity_id === i.id),
+      "Only pending nominations can be released.",
+    );
+    await all("delete from challenge_lineup where id=$1", row.id);
+    await tell(all, [row.identity_id], "Nomination closed · " + g.format);
+  } else {
+    check(captain);
+    const member = await one(
+      `select m.id,m.identity_id,p.name from club_members m join sport_identities i on i.id=m.identity_id
+ join profiles p on p.id=m.player where m.id=$1 and m.club=$2 and m.left_at is null and i.sport=$3 and p.active and p.role='player' for update of m`,
+      id.parse(d.member),
+      club,
+      i.sport,
+    );
+    check(member, "Choose an active member.");
+    check(
+      !(await one(
+        "select id from challenge_lineup where game=$1 and identity_id=$2",
+        g.id,
+        member.identity_id,
+      )),
+      "Player already nominated for this fixture.",
+    );
+    check(
+      (
+        await one(
+          "select count(*)::int n from challenge_lineup where game=$1 and side=$2",
+          g.id,
+          side,
+        )
+      ).n < g.side_size,
+      "Lineup is full.",
+    );
+    await save("challenge_lineup", {
+      game: g.id,
+      side,
+      member: member.id,
+      name: member.name,
+      identity_id: member.identity_id,
+    });
+    await tell(
+      all,
+      [member.identity_id],
+      "Confirm your place in Profile · " + g.format,
+    );
+  }
+  await audit({ game: g.id, club, member: d.member, entry: d.entry });
+  return {};
+}
+
+export async function prepareFixture({ one, all, save, check }, me, d) {
+  const c = await one(
+    "select * from challenges where id=$1 and status='Accepted' and starts>now() for update",
+    id.parse(d.challenge),
+  );
+  check(
+    c &&
+      !d.id &&
+      (me.role === "admin" || (me.role === "manager" && me.venue === c.venue)),
+    "This proposal cannot be scheduled.",
+  );
+  const targets = await captains(all, c, check);
+  check(
+    !(await one(
+      `select g.id from matches g join challenges x on x.id=g.challenge where g.status!='Cancelled' and g.starts<$1 and g.ends>$2 and (x.host in ($3,$4) or x.guest in ($3,$4))`,
+      c.ends,
+      c.starts,
+      c.host,
+      c.guest,
+    )),
+    "A team already has a fixture at this time.",
+  );
+  await save("challenges", { status: "Scheduled" }, c.id);
+  await tell(
+    all,
+    targets,
+    "Fixture scheduled · Nominate your players · " + title(c),
+  );
+  return c;
+}
+export function fixtureTerms(c) {
+  return {
+    format: title(c),
+    kind: "Match",
+    status: "Open",
+    price: c.price,
+    starts: c.starts,
+    ends: c.ends,
+    deadline: c.starts,
+    capacity: 2 * c.side_size,
+    minimum: 2 * c.side_size,
+  };
+}

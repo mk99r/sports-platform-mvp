@@ -1,3 +1,9 @@
+import {
+  challengeState,
+  challengeAction,
+  prepareFixture,
+  fixtureTerms,
+} from "./challenges.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
@@ -50,7 +56,7 @@ export async function operate(
             ? " where f.venue=$1"
             : staff
               ? " where f.venue=$1 and sa.player=$2"
-              : " where m.kind='Match' and ((v.active and s.active and f.active and m.status not in ('Draft','Cancelled','Completed')) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))") +
+              : " where m.kind='Match' and (((m.challenge is null or exists(select 1 from challenge_lineup l where l.game=m.id and l.identity_id=$2)) and v.active and s.active and f.active and m.status not in ('Draft','Cancelled','Completed')) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))") +
         " order by starts",
       ...(admin
         ? []
@@ -58,7 +64,7 @@ export async function operate(
           ? [me.venue]
           : staff
             ? [me.venue, me.id]
-            : [me.id]),
+            : [me.id, identity?.id || null]),
     );
     const ids = games.map((g) => g.id);
     const bookings = await all(
@@ -125,7 +131,20 @@ export async function operate(
           t.sport_id === identity.sport,
       );
       me.legacyTeams = memberships.filter((t) => !t.identity_id);
-      if (identity) me.community = await teamState(all, identity, me.teams);
+      if (identity) {
+        me.community = await teamState(all, identity, me.teams);
+        me.opponents = me.teams.some((t) => t.role === "Captain")
+          ? await all(
+              "select c.id,c.name from clubs c join club_members m on m.club=c.id and m.role='Captain' and m.left_at is null join profiles p on p.id=m.player where c.sport=$1 and m.identity_id<>$2 and p.active and p.role='player' order by c.name",
+              identity.sport,
+              identity.id,
+            )
+          : [];
+        me.challengeVenues = await all(
+          "select v.id,v.name,max(f.capacity) capacity from venues v join facilities f on f.venue=v.id where f.sport=$1 and v.active and f.active group by v.id,v.name",
+          identity.sport,
+        );
+      }
     }
     if (player)
       me.progress = progression(
@@ -158,6 +177,7 @@ export async function operate(
       me,
       settings: admin ? settings : { brand: settings.brand },
       games,
+      challenges: await challengeState(all, me, identity),
       bookings,
       roster,
       users,
@@ -208,6 +228,14 @@ export async function operate(
       action: str.parse(action),
       target: JSON.stringify(target),
     });
+  if (action?.startsWith?.("challenge."))
+    return challengeAction(
+      { one, all, save, check, audit },
+      me,
+      identity,
+      action,
+      d,
+    );
   if (action === "identity.add" || action === "identity.switch") {
     check(player && identity);
     let target;
@@ -473,6 +501,10 @@ export async function operate(
     return { id: f.id };
   }
   if (action === "schedule") {
+    const proposal = d.challenge
+      ? await prepareFixture({ one, all, save, check }, me, d)
+      : null;
+    if (proposal) Object.assign(d, fixtureTerms(proposal));
     const data = parse({
       facility: id,
       kind: z.enum(["Match", "Block", "Private"]),
@@ -491,6 +523,13 @@ export async function operate(
       data.facility,
     );
     check(f && owns(f.venue));
+    if (proposal) {
+      check(
+        f.venue === proposal.venue && f.sport === proposal.sport,
+        "Select a facility for the agreed sport and venue.",
+      );
+      data.challenge = proposal.id;
+    }
     const { starts, ends, deadline } = data,
       day = Math.floor((+starts + 14400000) / 86400000) * 86400000 - 14400000;
     check(
@@ -515,7 +554,7 @@ export async function operate(
     );
     if (d.id) {
       const old = await one(
-        "select * from matches where id=$1 and facility=$2 and kind=$3 and status in ('Draft','Open','Confirmed') for update",
+        "select * from matches where id=$1 and facility=$2 and kind=$3 and challenge is null and status in ('Draft','Open','Confirmed') for update",
         d.id,
         f.id,
         data.kind,
@@ -643,6 +682,31 @@ export async function operate(
       "Registration closed",
     );
     check(identity, "Confirm your primary sport before booking.");
+    let nomination;
+    if (g.challenge) {
+      check(
+        action === "join" &&
+          identity.sport === g.sport_id &&
+          g.status === "Open",
+        "Only nominated players can confirm.",
+      );
+      nomination = await one(
+        "select l.id,l.side from challenge_lineup l join club_members m on m.id=l.member where l.game=$1 and l.identity_id=$2 and m.left_at is null and l.booking is null for update of m",
+        g.id,
+        identity.id,
+      );
+      check(nomination, "An active nomination is required.");
+      await one("select id from profiles where id=$1 for update", me.id);
+      check(
+        !(await one(
+          "select b.id from bookings b join matches x on x.id=b.game where b.player=$1 and b.status='Confirmed' and x.challenge is not null and x.status not in ('Cancelled','Completed') and x.starts<$2 and x.ends>$3",
+          me.id,
+          g.ends,
+          g.starts,
+        )),
+        "You already have a team fixture at that time.",
+      );
+    }
     const previous = list.find((x) => x.player === me.id);
     const waiting = action === "wait";
     check(
@@ -672,7 +736,10 @@ export async function operate(
       previous?.id,
     );
     if (!waiting) {
-      await save("match_players", { booking: booking.id });
+      await save("match_players", {
+        booking: booking.id,
+        ...(nomination ? { side: nomination.side } : {}),
+      });
       const payment = await save("payments", {
         booking: booking.id,
         amount: g.price,
@@ -693,6 +760,8 @@ export async function operate(
         await audit(payment.id);
         return { failed: true };
       }
+      if (nomination)
+        await save("challenge_lineup", { booking: booking.id }, nomination.id);
       if (g.count + 1 === g.capacity)
         await notify(g.creator, "Match full • " + label);
     }
@@ -727,6 +796,14 @@ export async function operate(
       "Cancellation unavailable",
     );
     await cancel(b);
+    if (g.challenge) {
+      await all("delete from challenge_lineup where booking=$1", b.id);
+      await all(
+        "insert into notifications(player,identity_id,message) select m.player,m.identity_id,$2 from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.role='Captain' and m.left_at is null",
+        g.challenge,
+        "Roster place reopened · " + g.format,
+      );
+    }
     if (b.status === "Confirmed") {
       if (g.status === "Confirmed" && active.length <= g.minimum)
         await save("matches", { status: "Open" }, g.id);
@@ -737,6 +814,12 @@ export async function operate(
     check(owner);
     for (const item of list) await cancel(item);
     await save("matches", { status: "Cancelled" }, g.id);
+    if (g.challenge)
+      await all(
+        "insert into notifications(player,identity_id,message) select m.player,m.identity_id,$2 from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.left_at is null",
+        g.challenge,
+        "Team fixture cancelled · " + g.format,
+      );
   } else if (action === "paid") {
     check(official && b?.payment === "Pending");
     await save(
@@ -751,6 +834,11 @@ export async function operate(
         g.kind === "Match" &&
         g.status !== "Draft",
     );
+    if (g.challenge)
+      check(
+        g.status !== "Open" && b.side === d.side,
+        "Confirm the fixture first and use the assigned team.",
+      );
     await all(
       "update match_players set checked=true,side=$1 where booking=$2",
       z.enum(["A", "B"]).parse(d.side),
@@ -761,6 +849,11 @@ export async function operate(
     const next = z
       .enum(["Open", "Draft", "Confirmed", "In progress"])
       .parse(d.status);
+    if (g.challenge)
+      check(
+        next === "Confirmed" || next === "In progress",
+        "Team fixtures cannot be republished.",
+      );
     check(
       {
         Draft: ["Open"],
@@ -781,6 +874,11 @@ export async function operate(
     const score = parse({ a: num, b: num });
     const present = active.filter((x) => x.checked);
     check(present.length, "Check players in first");
+    if (g.challenge)
+      check(
+        ["A", "B"].every((side) => present.some((p) => p.side === side)),
+        "Check in both teams before scoring.",
+      );
     const totals = { A: 0, B: 0 };
     for (const x of present) {
       const goals = g.records_goals ? num.parse(d.goals?.[x.id] ?? 0) : 0;

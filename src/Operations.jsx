@@ -1,3 +1,4 @@
+import { VenueChallenges } from "./Challenges";
 import { MatchDesk } from "./MatchDesk";
 import React, { useState, useEffect } from "react";
 import {
@@ -399,6 +400,7 @@ export function Operations({ db, sign, run, busy, toast }) {
       </section>
     ) : (
       <>
+        <VenueChallenges db={db} run={run} go={go} />
         <div className="controls">
           {filter("date", "Date", null, "date")}
           {filter("facility", "Facility", options(facilities))}

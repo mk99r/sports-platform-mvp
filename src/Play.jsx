@@ -71,6 +71,7 @@ export function Play({ db, filters, F, open }) {
     sports[0]?.name;
   const future = games.filter(
     (g) =>
+      !g.challenge &&
       g.sport === selectedSport &&
       g.available &&
       !["Cancelled", "Completed"].includes(g.status) &&

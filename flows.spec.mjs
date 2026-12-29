@@ -516,6 +516,86 @@ test("captain recruits and manages a player on mobile", async ({
   await candidate.close();
 });
 
+test("two captains and venue confirm a private team fixture", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const other = await browser.newPage({
+    baseURL,
+    viewport: { width: 375, height: 812 },
+  });
+  const manager = await browser.newPage({ baseURL });
+  const api = async (p, action, data = {}) => {
+    const res = await p.request.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), json.error).toBeTruthy();
+    return json;
+  };
+  const sport = (await api(page, "state")).sports.find(
+    (s) => s.name === "Badminton",
+  ).id;
+  const click = (p, name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const [p, name] of [
+    [page, "Shuttles"],
+    [other, "Falcons BC"],
+  ]) {
+    await api(p, "register", {
+      name,
+      email: name.replace(" ", "") + Date.now() + "@example.com",
+      password: "badminton123",
+      sport,
+    });
+    await api(p, "club.create", { name, sport });
+  }
+  await api(manager, "login", {
+    email: "manager@playra.test",
+    password: "KickDemo!26",
+  });
+  await page.goto("/#Profile");
+  await page.getByText("Challenge a team").click();
+  const day = new Date(Date.now() + 18 * 86400000).toISOString().slice(0, 10);
+  await page.locator(".challenges [name=starts]").fill(day + "T10:00");
+  await page.locator(".challenges [name=price]").fill("20");
+  await click(page, "Send challenge");
+  await expect(page.locator(".challengePanel")).toContainText("Proposed");
+  await other.goto("/#Profile");
+  await click(other, "Accept challenge");
+  await expect(other.locator(".challengePanel")).toContainText(
+    "Awaiting venue",
+  );
+  await manager.goto("/");
+  await click(manager, "Schedule");
+  await click(manager, "Schedule fixture");
+  await expect(manager.getByText("Fixture scheduled")).toBeVisible();
+  for (const p of [page, other]) {
+    await p.reload();
+    await click(p, "Nominate");
+    await expect(p.getByText("Review & confirm")).toBeVisible();
+    expect(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await click(p, "Review & confirm");
+    await click(p, "Review my place");
+    await click(p, "Confirm & pay AED 20");
+    await expect(p.getByText(/Booking reference/)).toBeVisible();
+  }
+  await click(page, "Profile");
+  await expect(page.locator(".challengePanel")).toContainText("2/2 confirmed");
+  await page
+    .locator(".challengePanel")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: "test-results/fixture.png" });
+  await manager.reload();
+  await click(manager, "Schedule");
+  await manager.close();
+  await other.close();
+});
+
 test("primary community and casual booking notice", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const click = (name) =>

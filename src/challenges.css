@@ -1,0 +1,57 @@
+.challengePanel {
+  margin: 12px 0;
+  border: 1px solid #294360;
+  background: linear-gradient(145deg, #10233c, #081323);
+  border-radius: 16px;
+  padding: 15px;
+  color: #f4f9ff;
+  overflow-wrap: anywhere;
+}
+.challengePanel > b {
+  font-size: 17px;
+}
+.challengePanel small {
+  display: block;
+  color: #bed0e6;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.challengePanel > strong {
+  display: block;
+  color: #00e4f3;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.challengePanel footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fixtureSide {
+  background: #051122;
+  border-radius: 10px;
+  margin-top: 10px;
+  padding: 12px;
+}
+.fixtureSide > div {
+  padding: 6px 0;
+}
+.challengePanel button,
+.athlete .challenges button {
+  margin: 6px 0;
+  font-size: 13px;
+  padding: 10px;
+}
+.fixtureQueue form,
+.challenges form {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.challenges label,
+.fixtureQueue label,
+.challenges input,
+.challenges select {
+  max-width: 100%;
+  min-width: 0;
+}

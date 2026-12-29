@@ -124,7 +124,11 @@ export function Venues({ db, go }) {
           <b>{v.name}</b>
           <small>{v.location}</small>
           <small>
-            {db.games.filter((g) => g.venue === v.id && canJoin(g)).length}{" "}
+            {
+              db.games.filter(
+                (g) => !g.challenge && g.venue === v.id && canJoin(g),
+              ).length
+            }{" "}
             upcoming games
           </small>
         </span>
