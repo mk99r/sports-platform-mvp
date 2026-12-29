@@ -1,24 +1,24 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   House,
-  Compass,
-  Ticket,
+  Search,
+  CalendarDays,
   UserRound,
   Bell,
   LogOut,
-  ArrowRight,
   MapPin,
-  ChevronRight,
 } from "lucide-react";
+import { Home, Venues } from "./Hub";
 import { Logo, Empty } from "./ui";
 import { Profile } from "./Profile";
-import { Play, GameRow, canJoin } from "./Play";
+import { Play, GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
-import { day, time, money } from "./domain";
+import { day } from "./domain";
 const tabs = {
   Home: House,
-  Play: Compass,
-  "My matches": Ticket,
+  Play: Search,
+  "My matches": CalendarDays,
+  Venues: MapPin,
   Profile: UserRound,
 };
 const screens = [...Object.keys(tabs), "Notifications", "Details"];
@@ -30,118 +30,6 @@ function route() {
       : "Home",
     id,
   };
-}
-function Home({ db, open, go, upcoming }) {
-  const { me, games, bookings, notes, venues } = db;
-  const candidates = games.filter(
-    (g) =>
-      canJoin(g) &&
-      g.count < g.capacity &&
-      !bookings.some((b) => b.game === g.id && b.status !== "Cancelled"),
-  );
-  const preferences = me.sports
-    .toLowerCase()
-    .split(",")
-    .map((s) => s.trim());
-  const preferred = (g) => preferences.includes(g.sport.toLowerCase());
-  const focus = upcoming[0] || candidates.find(preferred) || candidates[0];
-  const suggested = candidates
-    .filter((g) => g !== focus)
-    .sort((a, b) => Number(preferred(b)) - Number(preferred(a)));
-  return (
-    <>
-      <div className="greeting">
-        <span className="kicker">
-          <MapPin /> Ras Al Khaimah · GST
-        </span>
-        <h1>Hi, {me.name.split(" ")[0]}</h1>
-      </div>
-      <div className="spotlight" data-sport={focus?.sport}>
-        <span className="kicker">
-          {upcoming.length
-            ? "Your next match"
-            : focus
-              ? "Featured game"
-              : "Match finder"}
-        </span>
-        <h2>{focus ? focus.sport + " · " + focus.format : "Find your game"}</h2>
-        {focus ? (
-          <>
-            <strong>
-              {day(focus.starts)} · {time(focus.starts)}
-            </strong>
-            <p>
-              {focus.club} · {focus.pitch}
-            </p>
-            <small>
-              {upcoming.length
-                ? "Booking confirmed"
-                : focus.capacity -
-                  focus.count +
-                  " spots left · " +
-                  money(focus.price) +
-                  " / player"}
-            </small>
-          </>
-        ) : (
-          <p>Check the schedule for new openings.</p>
-        )}
-        <div className="actions">
-          {focus && (
-            <button className="primary" onClick={() => open(focus)}>
-              {upcoming.length ? "View booking" : "View match"} <ArrowRight />
-            </button>
-          )}
-          <button onClick={() => go("Play")}>Explore matches</button>
-        </div>
-      </div>
-      <div className="columns">
-        <div>
-          <div className="row">
-            <h2>Recommended</h2>
-            <button className="link" onClick={() => go("Play")}>
-              View all <ArrowRight />
-            </button>
-          </div>
-          {suggested.length ? (
-            suggested
-              .slice(0, 4)
-              .map((g) => <GameRow key={g.id} g={g} open={open} />)
-          ) : (
-            <Empty>No other available games right now.</Empty>
-          )}
-        </div>
-        <div>
-          <h2>Venues</h2>
-          {venues.map((v) => (
-            <button
-              key={v.id}
-              className="line"
-              onClick={() => go("Play", "", { venue: v.id })}
-            >
-              <span>
-                <b>{v.name}</b>
-                <small>
-                  {games.filter((g) => g.venue === v.id && canJoin(g)).length}{" "}
-                  upcoming games
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
-          <h2>Activity</h2>
-          {notes.length ? (
-            <button className="line" onClick={() => go("Notifications")}>
-              {notes[0].message}
-              <ChevronRight />
-            </button>
-          ) : (
-            <Empty>Your booking updates will appear here.</Empty>
-          )}
-        </div>
-      </div>
-    </>
-  );
 }
 export function Player({ db, sign, run, busy, toast, M, setup }) {
   const { me, notes, settings, games, bookings } = db;
@@ -189,7 +77,7 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
     <div className="athlete" aria-busy={busy}>
       <header className="mast">
         <Logo {...settings} />
-        <span className="demo">Test payments</span>
+
         <button
           aria-label="Notifications"
           onClick={() => {
@@ -197,22 +85,45 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
             run("state");
           }}
         >
-          <Bell />
+          <Bell fill="currentColor" />
         </button>
         <button
-          aria-label="Sign out"
-          onClick={() => {
-            history.replaceState({}, "", location.pathname);
-            sign("logout");
-          }}
+          aria-label="Open profile"
+          onClick={() => go("Profile")}
+          className="portrait"
         >
-          <LogOut />
+          {me.photo ? (
+            <img src={me.photo} alt="" />
+          ) : (
+            me.name
+              .split(" ")
+              .map((t) => t[0])
+              .join("")
+              .slice(0, 2)
+          )}
         </button>
+        {view === "Profile" && (
+          <button
+            aria-label="Sign out"
+            onClick={() => {
+              history.replaceState({}, "", location.pathname);
+              sign("logout");
+            }}
+          >
+            <LogOut />
+          </button>
+        )}
       </header>
       <nav aria-label="Player">
         {Object.entries(tabs).map(([tab, Icon]) => (
           <button
-            key={tab}
+            key={
+              tab === "Play"
+                ? "Discover"
+                : tab === "My matches"
+                  ? "Matches"
+                  : tab
+            }
             aria-current={
               (view === "Details" ? "Play" : view) === tab ? "page" : undefined
             }
@@ -222,7 +133,11 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
             }}
           >
             <Icon />
-            {tab}
+            {tab === "Play"
+              ? "Discover"
+              : tab === "My matches"
+                ? "Matches"
+                : tab}
           </button>
         ))}
       </nav>
@@ -231,7 +146,10 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
           <Home {...props} />
         ) : (
           <>
-            {view !== "Details" && <h1>{view}</h1>}
+            {view !== "Details" && (
+              <h1>{view === "Play" ? "Discover" : view}</h1>
+            )}
+            {view === "Venues" && <Venues db={db} go={go} />}
             {view === "Play" && <Play {...props} filters={filters} F={F} />}
             {view === "Details" && (
               <Detail
@@ -244,7 +162,9 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
               />
             )}
             {view === "My matches" && <Matches {...props} receipt={id} />}
-            {view === "Profile" && <Profile db={db} run={run} M={M} />}
+            {view === "Profile" && (
+              <Profile setup={setup} db={db} run={run} M={M} />
+            )}
             {view === "Notifications" && (
               <>
                 {upcoming
@@ -266,6 +186,7 @@ export function Player({ db, sign, run, busy, toast, M, setup }) {
             )}
           </>
         )}
+        <small className="simulation">Dubai time · Test payments only</small>
       </main>
       {toast}
     </div>

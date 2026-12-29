@@ -86,7 +86,15 @@ export function Metrics({ values }) {
 export function Logo({ brand }) {
   return (
     <b className="logo">
-      <i /> {brand}
+      <svg viewBox="0 0 52 42" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M1 41 21 4q5-8 10 0l20 37H39L26 16 13 41ZM19 41l7-12 7 12Z"
+        />
+      </svg>
+      {brand === brand.toUpperCase()
+        ? brand.slice(0, 1) + brand.slice(1).toLowerCase()
+        : brand}
     </b>
   );
 }

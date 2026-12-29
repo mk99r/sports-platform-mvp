@@ -22,6 +22,7 @@ test("mobile player and venue operations", async ({ page }) => {
     ).toBe(true);
   }
   await page.goto("/");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await click("manager");
   await click("Facilities");
   await click("Add facility");
@@ -45,6 +46,8 @@ test("mobile player and venue operations", async ({ page }) => {
   await page.getByText(/18:00 · Doubles/).click();
   await click("Publish");
   await see("Confirm match");
+  if (await page.getByRole("navigation", { name: "Player" }).count())
+    await click("Profile");
   await click("Sign out");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Create account");
@@ -68,13 +71,15 @@ test("mobile player and venue operations", async ({ page }) => {
   await page.getByText("Football · Doubles").first().click();
   await click("Cancel booking");
   await see("Booking cancelled");
-  await click("My matches");
+  await click("Matches");
   await see("Cancelled");
-  await click("Play");
+  await click("Discover");
   await page.getByText("Football · Doubles").click();
   await click("Join match");
   await page.getByText("Confirm & pay", { exact: false }).click();
   await see("Upcoming");
+  if (await page.getByRole("navigation", { name: "Player" }).count())
+    await click("Profile");
   await click("Sign out");
   await page.setViewportSize({ width: 1350, height: 850 });
   await click("manager");
@@ -93,6 +98,8 @@ test("mobile player and venue operations", async ({ page }) => {
   await expect(page.locator("video")).toBeVisible();
   await click("Finance");
   await see("Receipts");
+  if (await page.getByRole("navigation", { name: "Player" }).count())
+    await click("Profile");
   await click("Sign out");
   await click("admin");
   await click("Venues");
@@ -119,6 +126,7 @@ test("mobile player and venue operations", async ({ page }) => {
 import AxeBuilder from "@axe-core/playwright";
 test("player accessibility and responsive layouts", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
   const t = Date.now();
   await page.getByRole("button", { name: "player" }).click();
   await page.getByText("Explore matches").waitFor();
@@ -195,8 +203,9 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   }
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await click("player");
-  await click("Play");
+  await click("Discover");
   await click("Football");
   await page.locator("summary").click();
   await page.locator("[name=date]").fill(day);
@@ -219,7 +228,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await click("Join waitlist");
   await expect(page.getByRole("heading", { name: "Waiting" })).toBeVisible();
   await api(other, "leave", { game, booking });
-  await click("My matches");
+  await click("Matches");
   await page.getByText("Football · Final spot").first().click();
   await click("Join match");
   await click("Confirm & pay AED 48");
@@ -237,6 +246,7 @@ test("narrow layouts across roles", async ({ page }) => {
   page.on("pageerror", (error) => failures.push(error.message));
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   async function checkWidth() {
@@ -248,11 +258,13 @@ test("narrow layouts across roles", async ({ page }) => {
   }
   await checkWidth();
   await click("player");
-  await click("Play");
+  await click("Discover");
   await page.locator("summary").click();
   await checkWidth();
   await click("Profile");
   await checkWidth();
+  if (await page.getByRole("navigation", { name: "Player" }).count())
+    await click("Profile");
   await click("Sign out");
   for (const role of ["manager", "staff", "admin"]) {
     await click(role);
@@ -264,7 +276,46 @@ test("narrow layouts across roles", async ({ page }) => {
       await click("Finance");
       await checkWidth();
     }
+    if (await page.getByRole("navigation", { name: "Player" }).count())
+      await click("Profile");
     await click("Sign out");
   }
   expect(failures).toEqual([]);
+});
+test("welcome, sports and navigation with photography disabled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByText("Get Started").waitFor();
+  await page.screenshot({ path: "test-results/welcome.png" });
+  await click("Show Find your");
+  await click("Get Started");
+  await expect(page.locator("input[name=name]")).toBeVisible();
+  await click("← Welcome");
+  await click("Sign In");
+  await click("player");
+  await click("Basketball");
+  await expect(page.locator(".fixtureCard")).toContainText("Basketball");
+  await click("Show Find your");
+  await click("Browse venues");
+  await page.locator(".venueCard").first().click();
+  await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
+  await click("Profile");
+  await page.screenshot({ path: "test-results/profile.png" });
+  await click("Home");
+  await page.addStyleTag({
+    content: ".hub * {background-image:none!important}",
+  });
+  await expect(page.locator(".fixtureCard")).toBeVisible();
+  await expect(page.getByText("Explore matches")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await click("Explore matches");
+  await expect(page.locator(".game").first()).toBeVisible();
 });

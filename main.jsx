@@ -10,8 +10,11 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./style.css";
 
 import "./src/athletic.css";
+import "./src/visual.css";
+import { Welcome } from "./src/Hub";
 function App() {
   const { db, msg, M, busy, run } = useSession();
+  const [intro, showIntro] = useState(true);
   const [auth, A] = useState("Sign in"),
     [setup, start] = useState(false);
   const toast = msg && (
@@ -34,6 +37,20 @@ function App() {
       start(action === "register");
     });
   }
+  if (!me && intro)
+    return (
+      <Welcome
+        settings={settings}
+        onStart={() => {
+          A("Create account");
+          showIntro(false);
+        }}
+        onSignIn={() => {
+          A("Sign in");
+          showIntro(false);
+        }}
+      />
+    );
   if (!me)
     return (
       <div className="login welcome">
@@ -43,14 +60,17 @@ function App() {
           <div>
             <small>RAS AL KHAIMAH &nbsp; / &nbsp; UAE</small>
             <h1>
-              YOUR GAME.
+              Every game
               <br />
-              YOUR <i>SPOT.</i>
+              <i>counts.</i>
             </h1>
             Join a match, even without a team.
           </div>
         </div>
         <section>
+          <button className="link" onClick={() => showIntro(true)}>
+            ← Welcome
+          </button>
           <h2>{auth}</h2>
           <Form
             key={auth}

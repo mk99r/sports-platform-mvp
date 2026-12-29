@@ -4,7 +4,7 @@
 
 Use Node 24 and npm. In the project folder run `npm ci`, `npm run build`, then `npm start`. Open [the local app](http://127.0.0.1:4173). No credentials or network connection are needed after installing packages. Use a single server process per local data directory. Shut down with Ctrl+C and wait for exit before restarting.
 
-The local-only seed runs once on first launch. The four sign-in buttons use these accounts with password `KickDemo!26`.
+The local-only seed runs once on first launch. On the welcome screen select **Sign In**. The four demo buttons use these accounts with password `KickDemo!26`.
 
 | Email | Access |
 | --- | --- |
@@ -17,8 +17,8 @@ Use fictional data. The example roster, schedules and payment entries are seeded
 
 ## A five-minute presentation
 
-1. Enter as Player. Open Play, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. View My matches. Cancel to show the refund, then join again.
-2. Sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
+1. Enter as Player. Open Discover, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Matches. Cancel to show the refund, then join again.
+2. Open Profile and sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
 3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and open Profile for the result, then find the completed match in My matches.
 4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
 5. In Admin, add a venue. Have a test account registered first, then select it in Users, assign Manager and choose the venue. Role changes invalidate old sessions. Use Settings for sports, commission percentage on future payments and in-app wordmark. Search Matches and review Finance or export CSV.

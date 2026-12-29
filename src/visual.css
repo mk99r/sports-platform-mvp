@@ -1,0 +1,731 @@
+body:has(.athlete),
+body:has(.welcome) {
+  background: #020915;
+}
+.athlete,
+.welcome {
+  --lime: #00e4f3;
+  --surface: #0d182a;
+  --line: #25344d;
+  --muted: #b8c5d9;
+  background:
+    radial-gradient(ellipse at 65% 12%, #06172d 0, transparent 60%), #020915;
+}
+.logo {
+  font:
+    760 25px/1 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.045em;
+  gap: 9px;
+}
+.logo svg {
+  width: 1.8em;
+  height: 1.5em;
+  color: #00def3;
+}
+:is(.athlete, .welcome) h1 {
+  font:
+    790 clamp(30px, 5vw, 48px)/1.05 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-transform: none;
+}
+:is(.athlete, .welcome) :is(em, h1 i) {
+  color: var(--lime);
+}
+:is(.athlete, .welcome) .primary,
+.sunsetCard strong {
+  background: linear-gradient(105deg, #00f0ec, #20d6fa);
+  border-radius: 14px;
+  color: #001421;
+}
+:is(.athlete, .welcome) .primary:hover {
+  background: #67f5ff;
+}
+.athlete :is(.tag, .receipt) {
+  background: #092436;
+  color: #60f3ff;
+}
+.athlete .filled {
+  background: var(--lime);
+}
+.athlete .mast {
+  height: 76px;
+  border: 0;
+  padding: 0 5%;
+}
+.mast button:first-of-type svg {
+  width: 23px;
+  height: 23px;
+}
+.athlete .portrait {
+  border-radius: 50%;
+  background: #213550;
+  padding: 0;
+  overflow: hidden;
+}
+.portrait img {
+  height: 44px;
+  width: 44px;
+}
+.athlete nav {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #020915fa;
+  border-color: #26344a;
+  padding-block: 5px max(env(safe-area-inset-bottom), 10px);
+}
+.athlete nav button {
+  font-size: clamp(10px, 2.95vw, 13px);
+  letter-spacing: -0.02em;
+  gap: 6px;
+}
+.athlete nav button[aria-current] {
+  background: none;
+}
+.athlete nav button[aria-current] svg {
+  stroke-width: 2.6;
+}
+.athlete main {
+  padding: 0 3% 116px;
+}
+.simulation {
+  display: block;
+  text-align: center;
+  margin-top: 24px;
+}
+.athlete .hubHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 11px 2px 2px;
+}
+.athlete .hubHeading h2 {
+  margin: 0;
+  font-weight: 730;
+  letter-spacing: -0.03em;
+  font-size: clamp(18px, 4.6vw, 24px);
+}
+.athlete .hubHeading button {
+  color: var(--lime);
+  padding: 0 2px;
+  gap: 4px;
+  font-size: 13px;
+}
+.hubHeading svg,
+.hub .primary svg,
+.hub strong svg {
+  width: 15px;
+  height: 15px;
+}
+.athlete .feature {
+  border: 1px solid #294462;
+  border-bottom-color: #027e96;
+  border-radius: clamp(18px, 5vw, 30px);
+  padding: 8% 5% 7%;
+  position: relative;
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  justify-content: center;
+  aspect-ratio: 1.8;
+  background:
+    linear-gradient(90deg, #020913c9, transparent 77%),
+    url("/stadium.png") center/cover,
+    #0c2036;
+}
+.feature[data-slide="1"] {
+  background:
+    linear-gradient(90deg, #031127ee, transparent),
+    url("/sunset.png") center/cover,
+    #121d33;
+}
+.feature[data-slide="2"] {
+  background:
+    linear-gradient(90deg, #031127fa, transparent),
+    url("/kick.png") center 41% / cover,
+    #132739;
+}
+.athlete .feature h1 {
+  font-size: clamp(26px, 7.7vw, 60px);
+  margin: 0;
+}
+.feature em {
+  font-style: normal;
+}
+.athlete .feature p {
+  color: #fff;
+  margin: 9px 0 13px;
+  font-size: clamp(13px, 3.5vw, 20px);
+  font-weight: 500;
+}
+.athlete .feature .primary {
+  font-size: clamp(12px, 3.2vw, 16px);
+  min-height: 40px;
+  padding: 10px 14px;
+  gap: 6px;
+  border-radius: 12px;
+}
+.dots {
+  display: flex;
+  justify-content: center;
+}
+.feature .dots {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  pointer-events: none;
+}
+:is(.welcome, .athlete) .dots button {
+  min-width: 25px;
+  min-height: 26px;
+  padding: 6px;
+  pointer-events: auto;
+}
+.dots span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 20px;
+  background: #8194ad91;
+}
+.dots [aria-pressed="true"] span {
+  background: var(--lime);
+  width: 15px;
+}
+:is(.athlete, .welcome) .sportStrip {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 17px 0;
+}
+.sportStrip > span,
+.athlete .sportStrip button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 54px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: white;
+  background: linear-gradient(130deg, #101d32, #070e1c);
+  border: 1px solid #19263d;
+  font-weight: 570;
+  font-size: clamp(10px, 2.8vw, 14px);
+  letter-spacing: -0.03em;
+  padding: 10px 2px;
+  border-radius: 14px;
+  position: relative;
+}
+.sportStrip svg {
+  width: clamp(25px, 7.5vw, 39px);
+  height: auto;
+  color: #14e7f7;
+}
+.athlete .sportStrip button:nth-child(2) svg {
+  color: #ff9566;
+}
+.athlete .sportStrip button:nth-child(3) svg {
+  color: #ff8536;
+}
+.athlete .sportStrip button:nth-child(4) svg {
+  color: #e2ecff;
+}
+.athlete .sportStrip button[aria-pressed="true"] {
+  border-color: #00e6fa;
+  box-shadow: inset 0 0 0 1px #00e6fa;
+}
+.sportStrip button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  width: 35%;
+  height: 2px;
+  background: var(--lime);
+  border-radius: 4px;
+}
+.athlete :is(.fixtureCard, .venueCard, .recordCard, .openCard, .sunsetCard) {
+  width: 100%;
+  display: flex;
+  background: linear-gradient(115deg, #142037, #071021);
+  text-align: start;
+  border: 1px solid #27364e;
+  border-radius: 14px;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 9px;
+  justify-content: start;
+}
+.athlete .fixtureCard {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background:
+    linear-gradient(100deg, #132239ce, #050c19f7),
+    url("/stadium.png") left 73% / cover,
+    #142037;
+  gap: 8px 0;
+  padding: 10px 6px 14px;
+}
+.fixtureCard span {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  color: #c4d0e3;
+  font-size: 12px;
+  text-align: center;
+  font-weight: 500;
+}
+.fixtureCard b {
+  font-size: 14px;
+  color: white;
+}
+.fixtureCard span:last-child {
+  border-inline-start: 1px solid #314059;
+}
+.fixtureCard .sportTitle {
+  grid-column: 1/-1;
+  flex-direction: row;
+  gap: 7px;
+  padding-inline-start: 9px;
+  color: #eef5ff;
+}
+.sportTitle svg {
+  width: 17px;
+  height: 17px;
+}
+.fixtureCard span:not(.sportTitle) svg {
+  color: #67eafa;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 3px;
+}
+.hub button small,
+.venueCard small {
+  display: block;
+  font-weight: 460;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.hub button strong {
+  margin-inline-start: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hub button b,
+.venueCard b {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+.openCard > svg:first-child,
+.venueCard > svg:first-child,
+.recordCard > svg {
+  width: 31px;
+  height: 31px;
+  color: var(--lime);
+}
+.venueCard > svg:last-child {
+  margin-inline-start: auto;
+}
+.athlete .recordCard {
+  padding-block: 18px;
+  background:
+    linear-gradient(90deg, #121f35 12%, #06132565),
+    url("/stadium.png") 50% 50% / cover,
+    #081528;
+}
+.recordCard > svg {
+  color: #ffce64;
+}
+.hub .recordCard strong {
+  background: #040c17e8;
+  border: 1px solid #384963;
+  border-radius: 20px;
+  padding: 9px;
+}
+.athlete .sunsetCard {
+  margin-top: 18px;
+  min-height: 85px;
+  background:
+    linear-gradient(90deg, #0a1228aa, transparent),
+    url("/sunset.png") center/cover,
+    #142037;
+}
+.sunsetCard strong {
+  padding: 10px;
+}
+.athlete .hub button:hover:not(.primary) {
+  filter: brightness(1.17);
+  border-color: #129bae;
+}
+.athlete .game {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 14px 10px;
+  background: linear-gradient(130deg, #101d32, #070e1c);
+  margin-block: 10px;
+}
+.athlete .matchHead[data-sport="Football"] {
+  background:
+    linear-gradient(95deg, #010817ee, #01102344),
+    url("/stadium.png") center 30% / cover,
+    #10223c;
+}
+.athlete .matchHead h1 {
+  font-size: clamp(25px, 6vw, 46px);
+}
+.athlete .metrics section,
+.athlete section {
+  border-radius: 16px;
+}
+.athlete .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.athlete .metrics section {
+  padding: 12px 2px;
+  text-align: center;
+}
+.athlete .metrics small {
+  font-size: 12px;
+}
+.athlete .metrics strong {
+  font-size: 24px;
+}
+.welcome.intro {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  padding: 5% 6% 2%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: min(66vw, 32vh);
+  isolation: isolate;
+  background: #020915;
+}
+.intro:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 66%;
+  background:
+    linear-gradient(0deg, #020915, transparent 24%),
+    var(--photo, url("/kick.png")) center 45% / cover,
+    #102442;
+  z-index: -1;
+}
+.intro[data-slide="1"] {
+  --photo: url("/sunset.png");
+}
+.intro[data-slide="2"] {
+  --photo: url("/stadium.png");
+}
+.introHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.introHead .logo {
+  font-size: clamp(29px, 9vw, 48px);
+}
+.introHead button {
+  border: 1px solid #ffffff52;
+  background: #04122299;
+  border-radius: 30px;
+}
+.introBody {
+  padding-top: 10px;
+}
+.introBody h1 {
+  font-size: clamp(38px, 11.5vw, 72px);
+  margin: 0;
+  line-height: 0.99;
+}
+.introBody em {
+  font-weight: 850;
+}
+.welcome .introBody p {
+  font-size: clamp(17px, 5vw, 26px);
+  font-weight: 550;
+  font-style: italic;
+  color: #e7effd;
+}
+.introBody p:after {
+  content: "";
+  position: absolute;
+}
+.introBody > button {
+  width: 100%;
+  border-radius: 40px;
+  margin: 6px 0;
+  font-size: 17px;
+}
+.introBody .primary {
+  font-size: 18px;
+  border-radius: 40px;
+  padding: 14px;
+}
+.introBody .outline {
+  border: 1.5px solid white;
+}
+.intro .dots {
+  margin: 7px 0;
+}
+.intro .dots button {
+  min-width: 26px;
+}
+.intro .dots span {
+  height: 10px;
+  width: 10px;
+}
+.welcome .poster {
+  background: #061427;
+}
+.welcome .stadium {
+  background:
+    linear-gradient(0deg, #020915, transparent 85%),
+    url("/kick.png") center 40% / cover;
+}
+@media (min-width: 720px) {
+  .welcome.intro {
+    justify-content: center;
+    gap: 48px;
+    padding: 6%;
+  }
+  .intro:before {
+    height: 100%;
+    background:
+      linear-gradient(90deg, #020915 18%, transparent 80%),
+      var(--photo, url("/kick.png")) right center/auto 100% no-repeat;
+  }
+  .introBody,
+  .introHead {
+    width: min(440px, 50%);
+  }
+  .athlete .feature {
+    aspect-ratio: auto;
+    min-height: 290px;
+    padding: 5%;
+    background-position:
+      center,
+      right 18%;
+    background-size:
+      cover,
+      auto 125%;
+    background-repeat: no-repeat;
+  }
+  .athlete .feature h1 {
+    font-size: 48px;
+  }
+  .hubGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .athlete .hubHeading {
+    margin-top: 19px;
+  }
+  .athlete .hubHeading h2 {
+    font-size: 20px;
+  }
+  .athlete main {
+    padding-inline: 4%;
+  }
+}
+@media (min-width: 1024px) {
+  .athlete nav {
+    grid-template-columns: 1fr;
+    background: transparent;
+    border: none;
+  }
+  .athlete .mast {
+    padding: 0 4%;
+  }
+  .athlete nav button {
+    font-size: 15px;
+  }
+  .athlete nav button[aria-current] {
+    background: #082437;
+  }
+  .athlete main {
+    padding-top: 12px;
+  }
+}
+@media (max-width: 374px) {
+  .sportStrip > span,
+  .athlete .sportStrip button {
+    flex-basis: 45px;
+    font-size: 9px;
+  }
+  .athlete .feature {
+    padding-bottom: 10%;
+  }
+  .athlete .feature h1 {
+    font-size: 25px;
+  }
+  .athlete .feature .primary {
+    font-size: 11px;
+  }
+  .hub button b {
+    font-size: 13px;
+  }
+}
+.athlete .dots button[aria-pressed] {
+  background: transparent;
+}
+.athlete .feature[data-slide="1"] {
+  background-image:
+    linear-gradient(90deg, #031127ee, transparent), url("/sunset.png");
+}
+.athlete .feature[data-slide="2"] {
+  background-image:
+    linear-gradient(90deg, #031127fa, transparent), url("/kick.png");
+  background-position:
+    center,
+    right 38%;
+}
+.athlete .feature .dots button {
+  padding: 6px 2px;
+  min-width: 19px;
+}
+.athlete .feature .dots span {
+  height: 6px;
+  width: 6px;
+}
+.athlete .feature .dots [aria-pressed="true"] span {
+  width: 12px;
+}
+.athlete .sportStrip button {
+  padding-block: 13px;
+}
+.athlete .sunsetCard {
+  margin-top: 14px;
+  min-height: 72px;
+}
+.athlete .recordCard {
+  padding-block: 13px;
+}
+.athlete .identity {
+  background:
+    linear-gradient(90deg, #0b192cfa, #0b192c66),
+    url("/stadium.png") center 32% / cover,
+    #101f33;
+  border-radius: 20px;
+  min-height: 132px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 18px;
+  border: 1px solid #293c57;
+}
+.athlete .identity h2,
+.athlete .identity p,
+.athlete .preferences p {
+  margin: 4px 0;
+  color: white;
+}
+.playerPic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--lime);
+  background: #0c2035;
+  border-radius: 50%;
+  width: 66px;
+  height: 66px;
+  font-size: 25px;
+  font-weight: 700;
+}
+.playerPic img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.editProfile summary {
+  padding: 14px 0;
+  color: var(--lime);
+  font-weight: 680;
+  cursor: pointer;
+}
+.athlete .preferences {
+  padding: 14px;
+}
+@media (min-width: 720px) {
+  .hubGrid {
+    gap: 0 25px;
+  }
+  .athlete .feature[data-slide="2"] {
+    background-size:
+      cover,
+      53% auto;
+  }
+}
+@media (min-width: 720px) {
+  .athlete .feature[data-slide="0"] {
+    background-image:
+      linear-gradient(90deg, #051223 35%, transparent 72%), url("/stadium.png");
+  }
+  .athlete .recordCard {
+    min-height: 106px;
+  }
+  .athlete .sunsetCard {
+    min-height: 105px;
+  }
+  .athlete .recordCard,
+  .athlete .sunsetCard {
+    padding-inline: 5%;
+  }
+  .athlete .profileColumns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+  .athlete .game {
+    padding: 18px 22px;
+  }
+}
+.athlete .game .places .filled {
+  background: var(--lime);
+}
+.athlete .tag[data-state="Almost full"] {
+  background: #442a11;
+  color: #ffd3a0;
+}
+.athlete .tag[data-state="Cancelled"] {
+  background: #412126;
+  color: #ffb2bb;
+}
+.athlete .tag[data-state="Closed"],
+.athlete .tag[data-state="Full"] {
+  background: #2c394b;
+  color: #e1e7f1;
+}
+.athlete .dock {
+  background: #020915;
+}
+.athlete .toast,
+.welcome .toast {
+  background: #d0f8ff;
+  color: #011524;
+}
+.athlete .feature[data-slide="1"] {
+  background-size: cover;
+}
+.athlete .feature[data-slide="2"] {
+  background-color: #031127;
+}
+.athlete .feature[data-slide="2"] p {
+  max-width: 55%;
+}
+.athlete .feature[data-slide="1"] p {
+  max-width: 55%;
+}
+.welcome.login .poster h1 {
+  font-size: clamp(36px, 5vw, 78px);
+  line-height: 1;
+}
