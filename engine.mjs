@@ -1,3 +1,4 @@
+import { teamState, manageTeam } from "./teams.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
 const str = z.string().trim().min(1).max(160),
@@ -23,7 +24,7 @@ export async function operate(
     player = me.role === "player";
   const identity = player
     ? await one(
-        "select i.id,i.sport,i.position,i.is_primary,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
+        "select i.id,i.sport,i.position,i.is_primary,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
         me.id,
         session.active_identity,
       )
@@ -110,7 +111,7 @@ export async function operate(
       me.sports = identity?.name || "";
       me.position = identity?.position || "";
       const memberships = await all(
-        `select c.id,c.name,s.name as sport,m.role,m.identity_id,c.sport sport_id,
+        `select c.id,c.name,c.recruiting,c.opening,s.name as sport,m.role,m.identity_id,c.sport sport_id,
         case when m.role='Captain' then c.invite_code end as invite_code,
         (select count(*)::int from club_members r where r.club=c.id and r.left_at is null) as members
         from club_members m join clubs c on m.club=c.id join sports s on s.id=c.sport
@@ -124,6 +125,7 @@ export async function operate(
           t.sport_id === identity.sport,
       );
       me.legacyTeams = memberships.filter((t) => !t.identity_id);
+      if (identity) me.community = await teamState(all, identity, me.teams);
     }
     if (player)
       me.progress = progression(
@@ -191,8 +193,9 @@ export async function operate(
         ...(admin || manager ? [] : [me.id]),
       ),
       notes: await all(
-        "select * from notifications where player=$1 order by created_at desc limit 50",
+        "select * from notifications where player=$1 and (identity_id is null or identity_id=$2) order by created_at desc limit 50",
         me.id,
+        identity?.id || null,
       ),
     };
   }
@@ -245,6 +248,10 @@ export async function operate(
     await audit({ identity: target.id, sport: target.sport });
     return {};
   }
+  if (action?.startsWith?.("team.")) {
+    check(player && identity);
+    return manageTeam({ one, all, save, check, audit }, identity, action, d);
+  }
   if (
     ["club.create", "club.join", "club.leave", "club.rotate"].includes(action)
   ) {
@@ -285,6 +292,11 @@ export async function operate(
         )),
         "You already belong to this team.",
       );
+      await all(
+        "update team_requests set status='Superseded' where club=$1 and candidate=$2 and status='Pending'",
+        club.id,
+        identity.id,
+      );
       await save("club_members", {
         club: club.id,
         player: me.id,
@@ -297,7 +309,7 @@ export async function operate(
         id.parse(d.club),
         me.id,
       );
-      check(club && (!club.identity_id || club.identity_id === identity?.id));
+      check(club && club.identity_id && club.identity_id === identity?.id);
       if (action === "club.rotate") {
         check(club.role === "Captain");
         await all("update clubs set invite_code=default where id=$1", club.id);

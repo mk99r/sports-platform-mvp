@@ -90,6 +90,68 @@ await q("club.leave", { club: member.id });
 assert.equal((await q("state")).me.teams.length, 0);
 await p("club.rotate", { club: captain.id });
 await q("club.join", { code: captain.invite_code }, true);
+const candidate = (await q("state")).me.identity;
+const club = captain.id;
+const opening = { club, name: "Falcons", recruiting: true, opening: "Forward" };
+await q("team.update", opening, true);
+await p("team.update", opening);
+assert((await q("state")).me.community.openings.some((t) => t.id === club));
+assert.equal((await p("state")).me.community.players.length, 0);
+await q("team.visibility", { visible: true });
+const listed = (await p("state")).me.community.players[0];
+assert.equal(listed.player_code, candidate.player_code);
+assert.deepEqual(Object.keys(listed).sort(), [
+  "name",
+  "player_code",
+  "position",
+  "unavailable",
+]);
+await q("team.visibility", { visible: false });
+await p("team.invite", { club, code: candidate.player_code });
+await p("team.invite", { club, code: candidate.player_code }, true);
+const response = async () => ({
+  club,
+  request: (await q("state")).me.community.requests.find(
+    (r) => r.status === "Pending",
+  ).id,
+  decision: "Accepted",
+});
+const invite = await response();
+await p("team.respond", invite, true);
+await p("team.respond", { ...invite, decision: "Revoked" });
+await q("team.respond", invite, true);
+await q("team.apply", { club, message: "Available" });
+const application = await response();
+await q("team.respond", application, true);
+await p("team.respond", application);
+await p("team.respond", application, true);
+await q("team.update", opening, true);
+const target = (await p("state")).me.community.roster.find((m) => !m.self);
+await p("team.remove", { club, member: target.id });
+assert.equal((await q("state")).me.teams.length, 0);
+await p("team.invite", { club, code: candidate.player_code });
+const again = await response();
+const concurrent = await Promise.allSettled([
+  q("team.respond", again),
+  q("team.respond", again),
+]);
+assert.equal(concurrent.filter((r) => r.status === "fulfilled").length, 1);
+const current = (await p("state")).me.community.roster.find((m) => !m.self);
+await q("team.transfer", { club, member: current.id }, true);
+await p("team.transfer", { club, member: current.id });
+await p("team.update", opening, true);
+const promoted = (await q("state")).me;
+assert.equal(promoted.teams[0].role, "Captain");
+await q("team.transfer", {
+  club,
+  member: promoted.community.roster.find((m) => !m.self).id,
+});
+await q("club.leave", { club });
+await p("team.update", { ...opening, recruiting: false });
+await q("team.apply", { club }, true);
+console.log(
+  "PASS recruitment, invite revocation, acceptance race, roster removal and captain transfer",
+);
 const { venues, sports, users } = await m("state"),
   venue = venues[0].id;
 const other = await a("venue", {
@@ -194,6 +256,8 @@ await casualPlayer("register", {
 });
 const tennisIdentity = (await casualPlayer("state")).me.identity;
 assert.equal(tennisIdentity.sport, tennis);
+await p("team.invite", { club, code: tennisIdentity.player_code }, true);
+await casualPlayer("team.apply", { club }, true);
 await casualPlayer("identity.confirm", { sport: football }, true);
 await casualPlayer(
   "club.create",

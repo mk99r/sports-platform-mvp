@@ -1,0 +1,80 @@
+.athlete .teamTools {
+  margin: 12px 0 0;
+  text-align: left;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.athlete .teamTools summary {
+  padding: 12px 2px;
+  color: #00e4f3;
+  cursor: pointer;
+  border-top: 1px solid #253d56;
+  font-weight: 650;
+}
+.athlete .teamTools h3 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+.athlete .teamTools small {
+  font-size: 12px;
+  display: block;
+  color: #b6c8de;
+  margin-top: 5px;
+}
+.athlete .teamTools .teamItem,
+.athlete .playerCode {
+  padding: 12px;
+  background: #071223;
+  border: 1px solid #233853;
+  border-radius: 13px;
+  margin: 9px 0;
+}
+.athlete .teamItem footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.athlete .teamItem footer button {
+  background: #142a40;
+  color: #f5f9ff;
+  border: 1px solid #37516d;
+  padding: 9px 12px;
+  font-size: 13px;
+  white-space: normal;
+}
+.athlete .teamItem footer button:first-child {
+  color: #00e4f3;
+}
+.athlete .teamTools .visiblePlayer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-transform: none;
+  margin: 10px 0;
+}
+.athlete .teamTools .visiblePlayer input {
+  width: 18px;
+  height: 18px;
+  accent-color: #00e4f3;
+}
+.athlete .teamTools form {
+  margin: 8px 0 14px;
+}
+.athlete .teamTools p {
+  line-height: 1.5;
+  margin: 6px 0 12px;
+}
+.athlete .playerCode input {
+  font: 600 15px monospace;
+  letter-spacing: 1px;
+  color: #00e4f3;
+}
+.athlete .mast sup {
+  font-size: 11px;
+  background: #00e4f3;
+  color: #061224;
+  border-radius: 20px;
+  padding: 2px 4px;
+}

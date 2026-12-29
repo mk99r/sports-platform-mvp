@@ -438,6 +438,84 @@ test("five sports and read-only player tier", async ({ page }) => {
   ).toHaveCount(0);
 });
 
+test("captain recruits and manages a player on mobile", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const candidate = await browser.newPage({
+    baseURL,
+    viewport: { width: 375, height: 812 },
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  const api = async (p, action, data = {}) => {
+    const res = await p.request.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), json.error).toBeTruthy();
+    return json;
+  };
+  const sport = (await api(page, "state")).sports.find(
+    (s) => s.name === "Basketball",
+  ).id;
+  const press = (p, name) =>
+    p.getByRole("button", { name, exact: true }).click();
+  for (const [p, name] of [
+    [page, "Captain Test"],
+    [candidate, "Player Test"],
+  ]) {
+    await api(p, "register", {
+      name,
+      sport,
+      email: name.split(" ")[0] + Date.now() + "@example.com",
+      password: "basketball123",
+    });
+    await p.goto("/#Profile");
+  }
+  await press(page, "Create team");
+  await page.getByLabel("Team name").fill("RAK Hoops");
+  await press(page, "Create team now");
+  await page.getByText("Manage team", { exact: true }).click();
+  await page.getByText("Team settings & recruitment").click();
+  await page.getByLabel("Open recruitment").check();
+  await page.getByLabel("Players needed").fill("Point guard on Fridays");
+  await press(page, "Save team");
+  await expect(page.getByText("Team updated")).toBeVisible();
+  await candidate.reload();
+  await candidate.getByText(/Find a team/).click();
+  await candidate.getByLabel("Message to captain").fill("Free Fridays");
+  await press(candidate, "Apply to join");
+  await expect(candidate.getByText("Application sent")).toBeVisible();
+  await page.reload();
+  await page.getByText(/Manage team/).click();
+  await press(page, "Approve");
+  await expect(page.locator(".clubRow")).toContainText("2 members");
+  await candidate.reload();
+  await candidate.getByText("View roster").click();
+  await expect(candidate.locator(".clubRow")).toContainText("Captain Test");
+  await expect(candidate.getByText("Make captain")).toHaveCount(0);
+  await page.locator(".clubRow").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/roster.png" });
+  for (const p of [page, candidate])
+    expect(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  page.on("dialog", (dialog) => dialog.accept());
+  await press(page, "Remove");
+  await expect(page.locator(".clubRow")).toContainText("1 member");
+  await page.getByText("Invite a player", { exact: true }).click();
+  await page
+    .getByLabel("Player code", { exact: true })
+    .fill(await candidate.locator(".playerCode input").inputValue());
+  await press(page, "Send invitation");
+  await expect(page.getByText("Invitation sent")).toBeVisible();
+  await candidate.reload();
+  await press(candidate, "Accept");
+  await expect(candidate.locator(".clubRow")).toContainText("2 members");
+  await candidate.close();
+});
+
 test("primary community and casual booking notice", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const click = (name) =>

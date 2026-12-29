@@ -53,3 +53,11 @@ Register with Badminton and open Home or Discover. Choose Tennis to browse a cas
 In Profile, expand Switch sport and choose a new sport under Add a sport identity. Add & switch activates it immediately. Each identity has its own position, profile photo, results, teams, XP and tier. Other personal details are shared. Select an existing sport in the same panel to return. Refresh keeps the selection and a new login opens the primary identity.
 
 When browsing a friendly for another identity, switch from Game details before joining for sporting credit, or continue casually. A booking or waitlist entry keeps its original participation mode even after a switch. Matches lists all account bookings and receipts.
+
+## Teams, invitations and recruitment
+
+Open Profile in two separate browser profiles with players in the same sport. In the first account, create a team and open Manage team. Use Team settings & recruitment to publish an opening. From the second profile open Find a team and apply. Review the application under Manage team in the first profile. Approve to add a member, then check the roster in both profiles.
+
+For an invitation, share the individual player code under the teams section or opt into discovery under Find a team. A captain can send an invitation under Manage team and Invite a player. Respond in Profile or Notifications. Join code remains a separate reusable way to join directly. Only share a join code with people who should have immediate access.
+
+Team permissions follow the active sport. A captain must transfer control to another active member before leaving. Removing a member preserves their past matches.

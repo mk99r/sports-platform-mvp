@@ -1,8 +1,9 @@
 import React, { useState } from "react";
+import { TeamTools, Recruitment } from "./TeamTools";
 import { Shield, Users } from "lucide-react";
 import { Field, Form } from "./ui";
 
-function Membership({ team, run }) {
+function Membership({ team, run, db }) {
   const [show, setShow] = useState(false);
   const captain = team.role === "Captain";
   return (
@@ -18,7 +19,7 @@ function Membership({ team, run }) {
         </div>
         {captain ? (
           <button aria-expanded={show} onClick={() => setShow(!show)}>
-            {show ? "Hide" : "Invite"}
+            {show ? "Hide" : "Join code"}
           </button>
         ) : (
           <button
@@ -31,9 +32,12 @@ function Membership({ team, run }) {
           </button>
         )}
       </div>
-      {show && (
+      {captain && show && (
         <>
-          <p>Anyone with this code can join your team.</p>
+          <p>
+            Anyone with a matching sport identity and this code can join your
+            team.
+          </p>
           <input
             aria-label="Team invite code"
             readOnly
@@ -51,6 +55,7 @@ function Membership({ team, run }) {
           </button>
         </>
       )}
+      <TeamTools db={db} team={team} run={run} />
     </section>
   );
 }
@@ -63,7 +68,7 @@ export function ProfileTeams({ db, run }) {
     <div className="teamList">
       <h2>{db.me.identity.name} teams</h2>
       {teams.map((team) => (
-        <Membership key={team.id} team={team} run={run} />
+        <Membership key={team.id} team={team} run={run} db={db} />
       ))}
       {!teams.length && (
         <p>
@@ -82,12 +87,15 @@ export function ProfileTeams({ db, run }) {
           </button>
         ))}
       </div>
+      <Recruitment db={db} run={run} />
       {!!db.me.legacyTeams.length && (
         <details>
           <summary>Previous memberships</summary>
           <p>Add the matching sport to restore these teams to its profile.</p>
           {db.me.legacyTeams.map((team) => (
-            <Membership key={team.id} team={team} run={run} />
+            <p key={team.id}>
+              {team.name} · {team.sport} · {team.role}
+            </p>
           ))}
         </details>
       )}

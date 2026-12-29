@@ -8,6 +8,7 @@ import {
   LogOut,
   MapPin,
 } from "lucide-react";
+import { TeamInbox } from "./TeamTools";
 import { Home } from "./Home";
 import { Venues } from "./Hub";
 import { Logo, Empty } from "./ui";
@@ -87,6 +88,12 @@ export function Player({
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [view, id]);
+  const pending = me.community.requests.filter(
+    (r) =>
+      r.status === "Pending" &&
+      ((r.mine && r.kind === "Invite") ||
+        (!r.mine && r.kind === "Application")),
+  ).length;
   const open = (game) => go("Details", game.id);
   const props = { db, go, open, run, busy, upcoming };
   return (
@@ -102,6 +109,7 @@ export function Player({
           }}
         >
           <Bell fill="currentColor" />
+          {pending > 0 && <sup>{pending}</sup>}
         </button>
         <button
           aria-label="Open profile"
@@ -191,6 +199,12 @@ export function Player({
             )}
             {view === "Notifications" && (
               <>
+                <TeamInbox db={db} run={run} />
+                {pending > 0 && (
+                  <button onClick={() => go("Profile")}>
+                    Manage {me.identity.name} teams
+                  </button>
+                )}
                 {upcoming
                   .filter((g) => Date.parse(g.starts) < Date.now() + 86400000)
                   .map((g) => (

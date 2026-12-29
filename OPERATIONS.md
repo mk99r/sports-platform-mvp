@@ -74,3 +74,9 @@ Participation is fixed at booking or waitlist entry. Only identity bookings cont
 Apply supabase/migrations/005_identity_switching.sql once, after 004, on hosted PostgreSQL before deploying the updated server and client. Back up first and apply in one transaction. PGlite runs it automatically. Existing sessions with no active selection resolve to the primary identity. Each session reference is constrained to the same player. New logins use the primary identity independently.
 
 Identity mutations require a signed-in player. Clients send expectedIdentity for stale-tab detection. Creation only restores matching active legacy memberships. It does not update bookings or stats. The admin account directory continues to show the primary sport and tier.
+
+## Team management (006)
+
+Back up PostgreSQL and run supabase/migrations/006_team_management.sql once in a transaction after 005. Deploy teams.mjs with the updated server and client. Local PGlite runs the migration automatically. All existing teams start with recruitment closed and player discovery off. The existing Captain remains the sole owner. Legacy memberships require the matching identity before management.
+
+The API locks the club for decisions and verifies current role, identity, candidate and expiry. Invitations and applications share a single pending slot per player identity and team. Requests expire after seven days and recent decisions appear for 30 days. Expiry is checked at read and decision time without a background worker. Joining by existing team code supersedes pending requests. Closing recruitment cancels open applications. Removing a member or transferring captaincy replaces the join code. Transfer revokes outstanding invitations. Member departures retain historical records. Recruitment search is intended for the local MVP and filters the opt-in sport directory on the client.
