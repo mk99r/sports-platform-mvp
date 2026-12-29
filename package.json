@@ -1,0 +1,36 @@
+{
+  "name": "app-1",
+  "version": "1.0.0",
+  "description": "sports-platform-mvp",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "start": "node server.mjs",
+    "build": "vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mk99r/sports-platform-mvp.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mk99r/sports-platform-mvp/issues"
+  },
+  "homepage": "https://github.com/mk99r/sports-platform-mvp#readme",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@playwright/test": "^1.66.1",
+    "express": "^5.3.0",
+    "lucide-react": "^1.96.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6",
+    "zod": "^4.6.7"
+  }
+}
