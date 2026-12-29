@@ -231,6 +231,34 @@ const guest = await casualPlayer("join", {
   participation: "identity",
 });
 const regular = await winner("join", { game: mixed, price: 30 });
+await casualPlayer("identity.switch", { identity: identity.identity.id }, true);
+await casualPlayer("identity.add", { sport: football });
+await casualPlayer("identity.add", { sport: football }, true);
+const added = (await casualPlayer("state")).me.identity;
+assert.equal(added.sport, football);
+await casualPlayer("club.create", { name: "Extra football", sport: football });
+await casualPlayer("profile", {
+  name: "Tennis player",
+  position: "Keeper",
+  phone: "",
+  city: "RAK",
+  photo: "",
+});
+const newTeam = (await casualPlayer("state")).me.teams[0];
+await casualPlayer("identity.switch", { identity: tennisIdentity.id });
+await casualPlayer("club.rotate", { club: newTeam.id }, true);
+await casualPlayer(
+  "club.create",
+  { sport: tennis, name: "Stale", expectedIdentity: added.id },
+  true,
+);
+assert.equal((await casualPlayer("state")).me.position, "");
+assert.equal((await casualPlayer("state")).me.teams.length, 0);
+await casualPlayer("identity.switch", { identity: added.id });
+const original = (await winner("state")).me.identity;
+await winner("identity.add", { sport: tennis });
+const secondId = (await winner("state")).me.identity;
+assert.equal((await winner("state")).me.progress.points, 0);
 await m("status", { game: mixed, status: "Confirmed" });
 await s("check", { game: mixed, booking: guest.id, side: "A" });
 await s("check", { game: mixed, booking: regular.id, side: "B" });
@@ -241,7 +269,22 @@ assert.equal(after.me.progress.points, 0);
 assert.equal(after.bookings[0].participation, "casual");
 assert.equal(after.bookings[0].identity_id, null);
 assert(after.results.some((r) => r.game === mixed));
+assert.equal(after.me.teams[0].id, newTeam.id);
+assert.equal(after.me.position, "Keeper");
+assert.equal((await winner("state")).stats.length, 0);
+assert.equal((await winner("state")).me.progress.points, 0);
+await winner("identity.switch", { identity: original.id });
 assert.equal((await winner("state")).me.progress.points, 40);
+assert.equal((await winner("state")).stats.length, 3);
+await winner("identity.switch", { identity: secondId.id });
+assert.equal((await winner("state")).me.progress.tier, "Rookie");
+const independent = client();
+await independent("login", { email: key + "tennis@example.com", password });
+assert.equal((await independent("state")).me.identity.id, tennisIdentity.id);
+assert.equal((await casualPlayer("state")).me.identity.id, added.id);
+console.log(
+  "PASS independent session, XP, results, memberships, position and immutable casual bookings",
+);
 assert.equal(
   (await a("state")).users.find((u) => u.id === after.me.id).tier,
   "Rookie",

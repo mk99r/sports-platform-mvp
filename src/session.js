@@ -33,7 +33,13 @@ export function useSession() {
     B(true);
     M("");
     try {
-      const result = action === "state" ? {} : await api(action, data);
+      const result =
+        action === "state"
+          ? {}
+          : await api(action, {
+              ...data,
+              expectedIdentity: db?.me?.identity?.id,
+            });
       const next = await api("state");
       set(next);
       if (result.failed) {

@@ -193,7 +193,7 @@ function App() {
   }
   const props = { db, sign, run, busy, toast, M, setup, refresh };
   return me.role === "player" ? (
-    <Player key={me.id} {...props} />
+    <Player key={me.identity.id} {...props} finishSetup={() => start(false)} />
   ) : (
     <Operations key={me.id} {...props} />
   );

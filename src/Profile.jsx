@@ -13,6 +13,7 @@ import {
 import { date, day, time } from "./domain";
 import { Field, Form } from "./ui";
 import { ProfileTeams } from "./ProfileTeams";
+import { SportSwitcher } from "./SportSwitcher";
 import "./profile.css";
 
 function age(birth, today) {
@@ -103,7 +104,7 @@ function Summary({ me, photo, results, today }) {
           <dd className="tierTitle">{tier}</dd>
         </div>
         <div>
-          <dt>Primary sport</dt>
+          <dt>{me.identity.is_primary ? "Primary sport" : "Active sport"}</dt>
           <dd>{me.sports || "Not set"}</dd>
         </div>
         <div>
@@ -235,6 +236,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
   return (
     <div className="personal">
       <div className="bioCard">
+        <SportSwitcher db={db} run={run} />
         <Summary me={me} photo={photo} results={results} today={date(now)} />
         <details className="editProfile" open={setup}>
           <summary>
@@ -243,6 +245,10 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
           </summary>
           <section>
             <p>{me.email}</p>
+            <p>
+              Photo and position apply to {me.identity.name}. Other details are
+              shared across sports.
+            </p>
             <Form
               on={(d) =>
                 run(

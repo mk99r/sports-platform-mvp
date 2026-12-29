@@ -68,3 +68,9 @@ For hosted PostgreSQL, back up first, pause writes, and run supabase/migrations/
 Check that all fixtures have a sport and that existing booking, payment and result IDs remain intact. New registrations require an active sport UUID. Existing players confirm once, with an exact prior preference offered as a suggestion. Only built-in local sample players with matching preferences are preconfigured. Pending accounts show no earned tier until confirmation. A confirmed sport links matching legacy bookings and memberships, including checked-in verified results. Other completed bookings remain available in Matches and other memberships remain under Previous memberships. No competition or ranking credit is imported.
 
 Participation is fixed at booking or waitlist entry. Only identity bookings contribute to earnedStats. Use that query for future progression and achievement features. Never aggregate raw player_statistics by account for competitive purposes.
+
+## Identity switching (005)
+
+Apply supabase/migrations/005_identity_switching.sql once, after 004, on hosted PostgreSQL before deploying the updated server and client. Back up first and apply in one transaction. PGlite runs it automatically. Existing sessions with no active selection resolve to the primary identity. Each session reference is constrained to the same player. New logins use the primary identity independently.
+
+Identity mutations require a signed-in player. Clients send expectedIdentity for stale-tab detection. Creation only restores matching active legacy memberships. It does not update bookings or stats. The admin account directory continues to show the primary sport and tier.

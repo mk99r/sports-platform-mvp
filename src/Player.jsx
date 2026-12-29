@@ -32,11 +32,22 @@ function route() {
     id,
   };
 }
-export function Player({ db, sign, run, busy, toast, M, setup, refresh }) {
+export function Player({
+  db,
+  sign,
+  run,
+  busy,
+  toast,
+  M,
+  setup,
+  refresh,
+  finishSetup,
+}) {
   const { me, notes, settings, games, bookings } = db;
   const [{ view, id }, setRoute] = useState(() =>
     setup ? { view: "Profile" } : route(),
   );
+  const [initialSetup] = useState(setup);
   const [selection, setSelection] = useState({});
   const [filters, F] = useState({});
   const heading = useRef();
@@ -59,7 +70,10 @@ export function Player({ db, sign, run, busy, toast, M, setup, refresh }) {
     window.scrollTo(0, 0);
   }
   useEffect(() => {
-    if (setup) history.replaceState({}, "", "#Profile");
+    if (setup) {
+      history.replaceState({}, "", "#Profile");
+      finishSetup();
+    }
     function pop() {
       M("");
       setRoute(route());
@@ -166,7 +180,7 @@ export function Player({ db, sign, run, busy, toast, M, setup, refresh }) {
             {view === "My matches" && <Matches {...props} receipt={id} />}
             {view === "Profile" && (
               <Profile
-                setup={setup}
+                setup={initialSetup}
                 db={db}
                 run={run}
                 M={M}

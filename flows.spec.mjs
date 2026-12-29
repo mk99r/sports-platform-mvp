@@ -467,4 +467,33 @@ test("primary community and casual booking notice", async ({ page }) => {
   await click("Profile");
   await expect(page.locator(".personalGrid")).toContainText("Badminton");
   await expect(page.locator(".recordStats b")).toHaveText(["0", "0", "0", "0"]);
+  const toggle = page.locator(".sportSwitcher summary");
+  await toggle.click();
+  await page.locator(".sportSwitcher select").selectOption({ label: "Tennis" });
+  await click("Add & switch");
+  await expect(toggle).toContainText("Tennis");
+  await page.reload();
+  await expect(toggle).toContainText("Tennis");
+  await toggle.click();
+  await expect(page.locator(".sportSwitcher select option")).toHaveCount(4);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: "test-results/switcher.png" });
+  await page
+    .locator(".sportSwitcher>button")
+    .filter({ hasText: "Badminton" })
+    .click();
+  await expect(toggle).toContainText("Badminton");
+  await click("Home");
+  await click("Tennis");
+  await page.locator(".matchStrip").first().click();
+  await click("Switch to Tennis");
+  await expect(page.locator(".casualNotice")).toHaveCount(0);
+  await click("Home");
+  await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
+    "Tennis",
+  );
 });

@@ -25,6 +25,47 @@
 .athlete .casualNotice strong {
   color: #00e4f3;
 }
+.athlete .sportSwitcher {
+  margin-bottom: 16px;
+  border-bottom: 1px solid #32445b;
+  padding-bottom: 12px;
+  text-align: left;
+}
+.athlete .sportSwitcher summary,
+.athlete .sportSwitcher > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 14px;
+  padding: 8px 0;
+  color: white;
+}
+.athlete .sportSwitcher summary span,
+.athlete .sportSwitcher > button > :last-child {
+  margin-left: auto;
+  font-size: 12px;
+  color: #00e4f3;
+}
+.athlete .sportSwitcher > button {
+  margin-top: 5px;
+  padding: 11px;
+  background: #061224;
+  border: 1px solid #314058;
+}
+.athlete .sportSwitcher > button:disabled {
+  opacity: 1;
+  border-color: #00e4f3;
+}
+.athlete .sportSwitcher p {
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.athlete .casualNotice button {
+  display: block;
+  margin-top: 10px;
+  color: #00e4f3;
+}
 .personal {
   display: grid;
   gap: 24px;

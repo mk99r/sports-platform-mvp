@@ -47,3 +47,9 @@ Create a team, select Invite and share the code with another player. They can en
 ## Primary sport
 
 Register with Badminton and open Home or Discover. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
+
+## Switch sports
+
+In Profile, expand Switch sport and choose a new sport under Add a sport identity. Add & switch activates it immediately. Each identity has its own position, profile photo, results, teams, XP and tier. Other personal details are shared. Select an existing sport in the same panel to return. Refresh keeps the selection and a new login opens the primary identity.
+
+When browsing a friendly for another identity, switch from Game details before joining for sporting credit, or continue casually. A booking or waitlist entry keeps its original participation mode even after a switch. Matches lists all account bookings and receipts.

@@ -9,17 +9,30 @@ const gameQuery = `select m.*,f.venue,f.name as pitch,s.name as sport,s.records_
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
  from matches m join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
 const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
-export async function operate({ one, all, save }, me, action, d, check) {
+export async function operate(
+  { one, all, save },
+  me,
+  action,
+  d,
+  check,
+  session,
+) {
   const admin = me.role === "admin",
     manager = me.role === "manager",
     staff = me.role === "staff",
     player = me.role === "player";
   const identity = player
     ? await one(
-        "select i.id,i.sport,i.position,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and i.is_primary",
+        "select i.id,i.sport,i.position,i.is_primary,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
         me.id,
+        session.active_identity,
       )
     : null;
+  if (player && d.expectedIdentity !== undefined)
+    check(
+      identity?.id === d.expectedIdentity,
+      "Your active sport changed. Review the updated profile and try again.",
+    );
   const owns = (v) => admin || (manager && v && v === me.venue);
   if (!admin && !player)
     check(
@@ -84,6 +97,14 @@ export async function operate({ one, all, save }, me, action, d, check) {
           me.id,
         ),
       );
+      me.identities = await all(
+        "select i.id,i.sport,i.is_primary,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 order by i.is_primary desc,s.display_order,s.name",
+        me.id,
+      );
+      if (identity) {
+        me.photo = identity.photo ?? (identity.is_primary ? me.photo : "");
+        delete identity.photo;
+      }
       me.identity = identity || null;
       me.suggestedSport = identity ? null : me.sports;
       me.sports = identity?.name || "";
@@ -184,6 +205,46 @@ export async function operate({ one, all, save }, me, action, d, check) {
       action: str.parse(action),
       target: JSON.stringify(target),
     });
+  if (action === "identity.add" || action === "identity.switch") {
+    check(player && identity);
+    let target;
+    if (action === "identity.add") {
+      const sport = id.parse(d.sport);
+      check(
+        await one(
+          "select id from sports where id=$1 and active for share",
+          sport,
+        ),
+        "Choose an available sport.",
+      );
+      check(
+        !(await one(
+          "select id from sport_identities where player=$1 and sport=$2",
+          me.id,
+          sport,
+        )),
+        "You already have this sport.",
+      );
+      target = await save("sport_identities", { player: me.id, sport });
+      // Restore only a pre-existing membership, never historic casual bookings.
+      await all(
+        "update club_members m set identity_id=$1 from clubs c where m.club=c.id and m.player=$2 and c.sport=$3 and m.identity_id is null and m.left_at is null",
+        target.id,
+        me.id,
+        sport,
+      );
+    } else {
+      target = await one(
+        "select id,sport from sport_identities where player=$1 and id=$2",
+        me.id,
+        id.parse(d.identity),
+      );
+      check(target, "Choose one of your sport identities.");
+    }
+    await save("sessions", { active_identity: target.id }, session.session_id);
+    await audit({ identity: target.id, sport: target.sport });
+    return {};
+  }
   if (
     ["club.create", "club.join", "club.leave", "club.rotate"].includes(action)
   ) {
@@ -197,7 +258,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
       );
       check(
         identity?.sport === data.sport,
-        "Create a team in your primary sport.",
+        "Create a team in your active sport.",
       );
       club = await save("clubs", data);
       await save("club_members", {
@@ -232,11 +293,11 @@ export async function operate({ one, all, save }, me, action, d, check) {
       });
     } else {
       club = await one(
-        "select c.id,m.role,m.id as membership from clubs c join club_members m on c.id=m.club where c.id=$1 and m.player=$2 and m.left_at is null for update",
+        "select c.id,m.role,m.identity_id,m.id as membership from clubs c join club_members m on c.id=m.club where c.id=$1 and m.player=$2 and m.left_at is null for update",
         id.parse(d.club),
         me.id,
       );
-      check(club);
+      check(club && (!club.identity_id || club.identity_id === identity?.id));
       if (action === "club.rotate") {
         check(club.role === "Captain");
         await all("update clubs set invite_code=default where id=$1", club.id);
@@ -294,8 +355,8 @@ export async function operate({ one, all, save }, me, action, d, check) {
         (!("sports" in d) || d.sports === identity.name),
       "Your primary sport cannot be edited.",
     );
-    const { position, ...personal } = data;
-    await save("sport_identities", { position }, identity.id);
+    const { position, photo, ...personal } = data;
+    await save("sport_identities", { position, photo }, identity.id);
     await save("profiles", personal, me.id);
     return {};
   }

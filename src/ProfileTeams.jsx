@@ -85,7 +85,7 @@ export function ProfileTeams({ db, run }) {
       {!!db.me.legacyTeams.length && (
         <details>
           <summary>Previous memberships</summary>
-          <p>These teams are saved separately from your primary sport.</p>
+          <p>Add the matching sport to restore these teams to its profile.</p>
           {db.me.legacyTeams.map((team) => (
             <Membership key={team.id} team={team} run={run} />
           ))}

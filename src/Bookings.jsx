@@ -129,6 +129,7 @@ export function Detail({ db, g, go, back, run, busy }) {
     full = g.count >= g.capacity;
   const result = results.find((x) => x.game === g.id),
     video = videos.find((x) => x.game === g.id);
+  const matching = db.me.identities.find((i) => i.sport === g.sport_id);
   const casual = b
     ? b.participation === "casual"
     : g.sport_id !== db.me.identity.sport;
@@ -220,16 +221,34 @@ export function Detail({ db, g, go, back, run, busy }) {
                 : b?.status || "Booking rules"}
             </h2>
             {b?.participation === "legacy" ? (
-              <p>Archived result · Outside your primary sport</p>
+              <p>Archived result · No sporting credit</p>
             ) : (
               casual && (
-                <p className="casualNotice">
+                <div className="casualNotice">
                   <strong>Casual only</strong> · This friendly won’t affect your{" "}
                   {db.me.identity.name} record, XP, rankings or achievements.
-                </p>
+                  {!b && matching && available && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        run(
+                          "identity.switch",
+                          { identity: matching.id },
+                          null,
+                          matching.name + " active",
+                        )
+                      }
+                    >
+                      Switch to {matching.name}
+                    </button>
+                  )}
+                </div>
               )
             )}
             <p>
+              {b?.participation === "identity" && (
+                <strong>{g.sport} identity · </strong>
+              )}
               Book or cancel before {cutoff} for a full refund. Checked-in spots
               cannot be cancelled.
             </p>
