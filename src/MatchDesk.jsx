@@ -1,0 +1,234 @@
+import React from "react";
+import { ChevronLeft, MapPin, Clock, Users } from "lucide-react";
+import { Form, Field } from "./ui";
+import { day, time, status, money } from "./domain";
+export function MatchDesk({ db, g, go, owner, run, schedule }) {
+  const { me, users, bookings, results, videos } = db;
+  const selected = g.id;
+  const change = (action, data = {}, message = "Updated") =>
+    run(action, { game: selected, ...data }, null, message);
+  const list = bookings.filter(
+      (b) => b.game === selected && b.status !== "Cancelled",
+    ),
+    result = results.find((r) => r.game === selected),
+    video = videos.find((x) => x.game === selected),
+    done = ["Completed", "Cancelled"].includes(g.status),
+    live = g.kind === "Match";
+  return (
+    <>
+      <button onClick={() => go(owner ? "Matches" : "Assignments")}>
+        <ChevronLeft /> Back
+      </button>
+      <section>
+        <div className="row">
+          <h2>
+            {g.sport} · {g.format}
+          </h2>
+          <b className="badge">{status(g)}</b>
+        </div>
+        <p>
+          <MapPin />
+          {g.club} · {g.pitch} · {g.location}
+        </p>
+        <p>
+          <Clock />
+          {day(g.starts)}, {time(g.starts)} – {time(g.ends)} GST
+        </p>
+        {live && (
+          <>
+            <p>
+              <Users />
+              {g.skill} · {g.count}/{g.capacity} registered · Minimum{" "}
+              {g.minimum}
+            </p>
+            <progress max={g.capacity} value={g.count} />
+            <p>
+              {g.capacity - g.count} spots left · {money(g.price)} per player
+            </p>
+            <p>
+              Book or cancel for a full refund before {day(g.deadline)},{" "}
+              {time(g.deadline)} GST.
+            </p>
+          </>
+        )}
+        {result && (
+          <h2>
+            A {result.a} – {result.b} B ·{" "}
+            {result.a === result.b
+              ? "Draw"
+              : result.a > result.b
+                ? "A wins"
+                : "B wins"}
+          </h2>
+        )}
+        {video?.url === "/sample.webm" ? (
+          <video
+            aria-label="Silent replay demonstration"
+            style={{ width: "100%" }}
+            controls
+            src={video.url}
+          />
+        ) : (
+          video && (
+            <a href={video.url} target="_blank" rel="noopener noreferrer">
+              Watch replay · {video.provider}
+            </a>
+          )
+        )}
+        <>
+          <p>
+            Referee ·{" "}
+            {users.find((u) => u.id === g.referee)?.name ||
+              (!owner ? me.name : "Unassigned")}
+          </p>
+          {owner && !done && (
+            <div className="chips">
+              {g.status !== "In progress" && (
+                <button onClick={() => schedule(g)}>Edit slot</button>
+              )}
+              {live &&
+                {
+                  Draft: ["Open"],
+                  Open: ["Draft", "Confirmed"],
+                  Confirmed: ["In progress"],
+                  "In progress": [],
+                }[g.status].map((x) => (
+                  <button
+                    key={x}
+                    onClick={() => change("status", { status: x })}
+                  >
+                    {
+                      {
+                        Draft: "Unpublish",
+                        Open: "Publish",
+                        Confirmed: "Confirm match",
+                        "In progress": "Start match",
+                      }[x]
+                    }
+                  </button>
+                ))}
+              <button
+                onClick={() =>
+                  confirm("Cancel slot and issue refunds?") && change("cancel")
+                }
+              >
+                Cancel slot
+              </button>
+            </div>
+          )}
+          {list.map((x) => (
+            <div className="line" key={x.id}>
+              <b>
+                {x.name || x.customer}
+                <small>
+                  {x.status} · {x.method} {x.payment}{" "}
+                  {x.amount && money(x.amount)}
+                </small>
+              </b>
+              {x.checked
+                ? "Checked in · " + x.side
+                : !done &&
+                  x.status === "Confirmed" && (
+                    <div className="chips">
+                      {live &&
+                        ["A", "B"].map((side) => (
+                          <button
+                            key={side}
+                            onClick={() =>
+                              change("check", { booking: x.id, side })
+                            }
+                          >
+                            Check in {side}
+                          </button>
+                        ))}
+                      {x.payment === "Pending" && (
+                        <button
+                          onClick={() =>
+                            confirm("Confirm manual receipt?") &&
+                            change("paid", { booking: x.id })
+                          }
+                        >
+                          Record payment
+                        </button>
+                      )}
+                      {owner && live && (
+                        <button
+                          onClick={() =>
+                            confirm("Remove registration?") &&
+                            change("leave", { booking: x.id })
+                          }
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  )}
+            </div>
+          ))}
+          {(owner || me.can_score) &&
+            ["Confirmed", "In progress"].includes(g.status) &&
+            live && (
+              <>
+                <h3>Final score</h3>
+                <Form
+                  label="Publish result"
+                  on={({ a, b, ...goals }) =>
+                    confirm("Finalize result?") &&
+                    change("score", { a, b, goals })
+                  }
+                >
+                  <Field type="number" name="a" label="Team A" />
+                  <Field type="number" name="b" label="Team B" />
+                  {g.sport === "Football" &&
+                    list
+                      .filter((x) => x.checked)
+                      .map((x) => (
+                        <Field
+                          key={x.id}
+                          type="number"
+                          name={x.id}
+                          value="0"
+                          label={x.name + " goals"}
+                        />
+                      ))}
+                </Form>
+              </>
+            )}
+          {owner && result && (
+            <>
+              <h3>Attach replay</h3>
+              <button
+                onClick={() =>
+                  change("video", {
+                    url: "/sample.webm",
+                    thumbnail: "",
+                    provider: "Demo",
+                    external_id: "sample",
+                    access: "Participants",
+                  })
+                }
+              >
+                Attach sample video
+              </button>
+              <Form on={(d) => change("video", d)}>
+                {["provider", "external_id", "url", "thumbnail", "access"].map(
+                  (k) => (
+                    <Field
+                      key={k}
+                      name={k}
+                      value={video?.[k]}
+                      optional={k === "thumbnail"}
+                      items={
+                        k === "access" ? ["Private", "Participants"] : null
+                      }
+                    />
+                  ),
+                )}
+              </Form>
+            </>
+          )}
+        </>
+      </section>
+    </>
+  );
+}

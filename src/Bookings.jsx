@@ -1,0 +1,292 @@
+import React, { useState, useRef, useEffect } from "react";
+import { ChevronLeft, MapPin, Users, Clock, CheckCircle2 } from "lucide-react";
+import { day, time, money } from "./domain";
+import { canJoin, availability, GameRow } from "./Play";
+import { Empty } from "./ui";
+export function Matches({ db, open, receipt, go }) {
+  const { games, bookings } = db;
+  const get = (b) => games.find((g) => g.id === b.game);
+  const current = bookings.find((b) => b.id === receipt);
+  const future = (b) =>
+    !["Completed", "Cancelled"].includes(get(b).status) &&
+    Date.parse(get(b).ends) > Date.now();
+  function group(label, list) {
+    return (
+      <>
+        <h2>{label}</h2>
+        {list.length ? (
+          list.map((b) => (
+            <GameRow
+              key={b.id}
+              g={get(b)}
+              open={open}
+              label={
+                b.status === "Confirmed" && !future(b)
+                  ? get(b).status
+                  : b.status
+              }
+            />
+          ))
+        ) : (
+          <Empty>
+            {label === "Upcoming" ? (
+              <button className="link" onClick={() => go("Play")}>
+                Find your next game
+              </button>
+            ) : (
+              "No entries yet"
+            )}
+          </Empty>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      {current && (
+        <section className="receipt">
+          <span className="kicker">
+            <CheckCircle2 /> {current.status}
+          </span>
+          <h2>
+            {get(current).club} · {get(current).format}
+          </h2>
+          <p>
+            {day(get(current).starts)} · {time(get(current).starts)} GST
+          </p>
+          <strong>
+            {current.method} payment · {current.payment} ·{" "}
+            {money(current.amount)}
+          </strong>
+          <p>Booking reference {current.id.slice(0, 8).toUpperCase()}</p>
+        </section>
+      )}
+      {group(
+        "Upcoming",
+        bookings
+          .filter((b) => b.status === "Confirmed" && future(b))
+          .sort(
+            (a, b) => Date.parse(get(a).starts) - Date.parse(get(b).starts),
+          ),
+      )}
+      {group(
+        "Waitlist",
+        bookings.filter((b) => b.status === "Waiting"),
+      )}
+      {group(
+        "Past matches",
+        bookings.filter((b) => b.status === "Confirmed" && !future(b)),
+      )}
+      {group(
+        "Cancelled",
+        bookings.filter((b) => b.status === "Cancelled"),
+      )}
+      <h2>Payment history</h2>
+      {bookings.some((b) => b.payment) ? (
+        bookings
+          .filter((b) => b.payment)
+          .map((b) => (
+            <button
+              key={b.id}
+              className="line"
+              onClick={() => go("My matches", b.id)}
+            >
+              <span>
+                {get(b).club} · {get(b).format}
+                <small>
+                  {day(b.created_at)} · {b.method} · {b.payment}
+                </small>
+              </span>
+              {money(b.amount)}
+            </button>
+          ))
+      ) : (
+        <Empty>No payments yet</Empty>
+      )}
+    </>
+  );
+}
+export function Detail({ db, g, go, back, run, busy }) {
+  const [review, set] = useState(false),
+    panel = useRef();
+  useEffect(() => {
+    if (review) panel.current?.focus();
+  }, [review]);
+  if (!g)
+    return (
+      <Empty>
+        This game is unavailable.<button onClick={back}>Return</button>
+      </Empty>
+    );
+  const { bookings, results, roster, videos } = db;
+  const b = bookings.find((x) => x.game === g.id && x.status !== "Cancelled");
+  const last = bookings.find((x) => x.game === g.id);
+  const available = canJoin(g),
+    full = g.count >= g.capacity;
+  const result = results.find((x) => x.game === g.id),
+    video = videos.find((x) => x.game === g.id);
+  const cutoff = day(g.deadline) + " · " + time(g.deadline) + " GST";
+  const pay = (fail) =>
+    run("join", { game: g.id, price: g.price, fail }, (r) =>
+      go("My matches", r.id),
+    );
+  const leave = () =>
+    confirm(
+      b.status === "Waiting"
+        ? "Leave this waitlist?"
+        : "Cancel this booking for a full test refund?",
+    ) &&
+    run(
+      "leave",
+      { game: g.id, booking: b.id },
+      () => set(false),
+      "Booking cancelled",
+    );
+  return (
+    <>
+      <button onClick={() => (review ? set(false) : back())}>
+        <ChevronLeft />
+        Back
+      </button>
+      <div className="matchHead" data-sport={g.sport}>
+        <span className="kicker">
+          {availability(g)} · {g.skill}
+        </span>
+        <h1>
+          {g.sport} · {g.format}
+        </h1>
+        <strong>
+          {day(g.starts)} · {time(g.starts)} – {time(g.ends)} GST
+        </strong>
+      </div>
+      <div className="columns">
+        <div>
+          <h2>Game details</h2>
+          <p>
+            <MapPin />
+            {g.club} · {g.pitch} · {g.location}
+          </p>
+          <p>
+            <Clock />
+            {(Date.parse(g.ends) - Date.parse(g.starts)) / 60000} min ·{" "}
+            {money(g.price)} per player
+          </p>
+          <p>
+            <Users />
+            {g.count}/{g.capacity} registered · Minimum {g.minimum}
+          </p>
+          <progress
+            aria-label="Players registered"
+            max={g.capacity}
+            value={g.count}
+          />
+          <h2>Registered players</h2>
+          <p>
+            {roster
+              .filter((x) => x.game === g.id)
+              .map((x) => x.name)
+              .join(" · ") || "No players registered yet"}
+          </p>
+          {result && (
+            <h2>
+              Recorded score · A {result.a} – {result.b} B
+            </h2>
+          )}
+          {video?.url === "/sample.webm" ? (
+            <video
+              controls
+              aria-label="Sample replay"
+              style={{ width: "100%" }}
+              src={video.url}
+            />
+          ) : (
+            video && (
+              <a href={video.url} rel="noopener noreferrer" target="_blank">
+                Watch replay · {video.provider}
+              </a>
+            )
+          )}
+        </div>
+        <div>
+          <section className="terms" ref={panel} tabIndex={-1}>
+            <h2>
+              {review && available && !full && !b?.payment
+                ? "Review booking"
+                : b?.status || "Booking rules"}
+            </h2>
+            <p>
+              Book or cancel before {cutoff} for a full refund. Checked-in spots
+              cannot be cancelled.
+            </p>
+            {b?.payment && (
+              <strong>
+                {b.method} payment · {b.payment} · {money(b.amount)}
+              </strong>
+            )}
+            {!b && last && (
+              <p>
+                Previous booking · {last.status} · {last.payment}
+              </p>
+            )}
+            {review && available && !full && !b?.payment && (
+              <>
+                <strong>One place · {money(g.price)}</strong>
+                <p>Test payment only. No money will be taken.</p>
+                <button onClick={() => pay(true)}>Simulate decline</button>
+              </>
+            )}
+            {b?.status === "Waiting" && (
+              <p>
+                Waitlist only. No charge or guaranteed spot. Confirm when a
+                place opens.
+              </p>
+            )}
+          </section>
+          <div className="dock">
+            {b && available && !b.checked && (
+              <button disabled={busy} onClick={leave}>
+                {b.status === "Waiting" ? "Leave waitlist" : "Cancel booking"}
+              </button>
+            )}
+            {available &&
+              b?.status !== "Confirmed" &&
+              (full ? (
+                !b && (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      run(
+                        "wait",
+                        { game: g.id },
+                        () => set(false),
+                        "Joined waitlist",
+                      )
+                    }
+                  >
+                    Join waitlist
+                  </button>
+                )
+              ) : review ? (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => pay(false)}
+                >
+                  Confirm & pay {money(g.price)}
+                </button>
+              ) : (
+                <button className="primary" onClick={() => set(true)}>
+                  Join match
+                </button>
+              ))}
+            {b?.payment && (
+              <button className="link" onClick={() => go("My matches", b.id)}>
+                View receipt
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

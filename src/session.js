@@ -1,0 +1,55 @@
+import { useState, useEffect, useRef } from "react";
+async function api(action, data) {
+  const res = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...data, action }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw Object.assign(Error(json.error), { rejected: true });
+  return json;
+}
+
+export function useSession() {
+  const [db, set] = useState(),
+    [msg, M] = useState(""),
+    [busy, B] = useState(false),
+    pending = useRef(false);
+  async function run(action, data = {}, after, notice = "") {
+    if (pending.current) return;
+    pending.current = true;
+    B(true);
+    M("");
+    try {
+      const result = action === "state" ? {} : await api(action, data);
+      const next = await api("state");
+      set(next);
+      if (result.failed) {
+        M("Test payment failed. No spot reserved.");
+        return;
+      }
+      after?.(result, next);
+      M(notice);
+    } catch (e) {
+      if (action !== "state") {
+        try {
+          set(await api("state"));
+        } catch {}
+      }
+      M(
+        e.rejected
+          ? e.message
+          : action === "state"
+            ? "Connection lost. Retry to refresh."
+            : "Could not confirm the update. Check your records before retrying.",
+      );
+    } finally {
+      pending.current = false;
+      B(false);
+    }
+  }
+  useEffect(() => {
+    run("state");
+  }, []);
+  return { db, msg, M, busy, run };
+}

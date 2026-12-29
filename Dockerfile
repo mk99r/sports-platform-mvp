@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY index.html main.jsx style.css ./
+COPY src ./src
 COPY public ./public
 RUN npm run build && npm prune --omit=dev
 

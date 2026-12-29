@@ -70,7 +70,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await see("Booking cancelled");
   await click("My matches");
   await see("Cancelled");
-  await click("Discover");
+  await click("Play");
   await page.getByText("Football · Doubles").click();
   await click("Join match");
   await page.getByText("Confirm & pay", { exact: false }).click();
@@ -136,4 +136,135 @@ test("player accessibility and responsive layouts", async ({ page }) => {
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].failureSummary])).toEqual([]);
+});
+
+test("mobile filters, decline, last place conflict, waitlist and receipt", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const admin = await playwright.request.newContext({ baseURL });
+  const other = await playwright.request.newContext({ baseURL });
+  async function api(ctx, action, data = {}) {
+    const res = await ctx.post("/api", { data: { ...data, action } });
+    const result = await res.json();
+    expect(res.ok(), result.error).toBeTruthy();
+    return result;
+  }
+  await api(admin, "login", {
+    email: "manager@playra.test",
+    password: "KickDemo!26",
+  });
+  const { facilities } = await api(admin, "state");
+  const day = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
+  const { id: game } = await api(admin, "schedule", {
+    kind: "Match",
+    facility: facilities.find((f) => f.sport_name === "Football").id,
+    format: "Final spot",
+    capacity: 1,
+    minimum: 1,
+    skill: "Beginner",
+    status: "Open",
+    starts: day + "T15:00Z",
+    ends: day + "T16:00Z",
+    deadline: day + "T14:00Z",
+    price: 48,
+  });
+  await api(other, "register", {
+    name: "Opponent",
+    email: "race@test.example",
+    password: "KickDemo!26",
+  });
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  async function scan(name) {
+    await page.screenshot({ path: "test-results/" + name + ".png" });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(violations.map((v) => [v.id, v.nodes[0].failureSummary])).toEqual(
+      [],
+    );
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await click("player");
+  await click("Play");
+  await click("Football");
+  await page.locator("summary").click();
+  await page.locator("[name=date]").fill(day);
+  await page.locator("[name=from]").fill("20:00");
+  await expect(page.getByText("0 games")).toBeVisible();
+  await page.locator("[name=from]").fill("18:00");
+  await page.locator("summary").click();
+  await scan("play");
+  await page.getByText("Football · Final spot").click();
+  await click("Back");
+  await expect(page.getByText("1 game", { exact: true })).toBeVisible();
+  await page.getByText("Football · Final spot").click();
+  await click("Join match");
+  await scan("review");
+  await click("Simulate decline");
+  await expect(page.getByRole("alert")).toContainText("failed");
+  const { id: booking } = await api(other, "join", { game, price: 48 });
+  await click("Confirm & pay AED 48");
+  await expect(page.getByRole("alert")).toContainText("Availability changed");
+  await click("Join waitlist");
+  await expect(page.getByRole("heading", { name: "Waiting" })).toBeVisible();
+  await api(other, "leave", { game, booking });
+  await click("My matches");
+  await page.getByText("Football · Final spot").first().click();
+  await click("Join match");
+  await click("Confirm & pay AED 48");
+  await expect(page.getByText(/Booking reference/)).toBeVisible();
+  await scan("receipt");
+  await page.reload();
+  await expect(page.getByText(/Booking reference/)).toBeVisible();
+  expect(errors).toEqual([]);
+  await admin.dispose();
+  await other.dispose();
+});
+
+test("narrow layouts across roles", async ({ page }) => {
+  const failures = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  async function checkWidth() {
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await checkWidth();
+  await click("player");
+  await click("Play");
+  await page.locator("summary").click();
+  await checkWidth();
+  await click("Profile");
+  await checkWidth();
+  await click("Sign out");
+  for (const role of ["manager", "staff", "admin"]) {
+    await click(role);
+    await page.getByRole("navigation").waitFor();
+    await checkWidth();
+    if (role !== "staff") {
+      await click("Schedule");
+      await checkWidth();
+      await click("Finance");
+      await checkWidth();
+    }
+    await click("Sign out");
+  }
+  expect(failures).toEqual([]);
 });

@@ -17,13 +17,13 @@ Use fictional data. The example roster, schedules and payment entries are seeded
 
 ## A five-minute presentation
 
-1. Enter as Player. Open Discover, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. View My matches. Cancel to show the refund, then join again.
+1. Enter as Player. Open Play, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. View My matches. Cancel to show the refund, then join again.
 2. Sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
 3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and open Profile for the result, then find the completed match in My matches.
 4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
 5. In Admin, add a venue. Have a test account registered first, then select it in Users, assign Manager and choose the venue. Role changes invalidate old sessions. Use Settings for sports, commission percentage on future payments and in-app wordmark. Search Matches and review Finance or export CSV.
 
-Return to a navigation item to fetch fresh data after actions in another browser. The back button within match details returns to the list. Times are Dubai local time, prices in AED. A player on the waitlist receives an in-app notice when a spot opens and must confirm before another player takes it.
+Return to a navigation item to fetch fresh data after actions in another browser. The back button within match details returns to the previous screen. Times are Dubai local time, prices in AED. A player on the waitlist receives an in-app notice when a spot opens and must confirm before another player takes it.
 
 ## Troubleshooting
 

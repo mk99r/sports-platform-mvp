@@ -3,6 +3,8 @@
 !package-lock.json
 !index.html
 !main.jsx
+!src/
+!src/**
 !style.css
 !public/
 !public/**

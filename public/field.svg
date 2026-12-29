@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="lawn" x2=".85" y2=".75"><stop stop-color="#12201f"/><stop offset=".55" stop-color="#476849"/><stop offset="1" stop-color="#13322a"/></linearGradient>
+<pattern id="cuts" width="142" height="500" patternUnits="userSpaceOnUse"><rect width="71" height="500" fill="#031717" opacity=".21"/></pattern>
+<filter id="turf"><feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/></filter>
+<linearGradient id="shade"><stop stop-color="#020d12" stop-opacity=".8"/><stop offset=".8" stop-color="#12211c" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="900" height="520" fill="url(#lawn)"/>
+<g transform="translate(580 255) rotate(-32)" stroke="#e3fdb6" stroke-width="3" fill="none">
+<rect x="-900" y="-900" width="1800" height="1800" fill="url(#cuts)" stroke="none"/>
+<rect x="-460" y="-285" width="920" height="570" opacity=".8"/>
+<path d="M0 -285V285M460 -167H320V167H460M460 -77H414V77H460M-460 -167H-320V167H-460M-460 -77H-414V77H-460M320 -68A78 78 0 0 0 320 68" opacity=".85"/>
+<circle r="79"/><circle r="5" fill="#f0ffd5"/><circle cx="363" r="3"/>
+<g fill="#ceff5a" stroke="#152e19" stroke-width="2"><circle cx="-35" cy="-145" r="10"/><circle cx="92" cy="-94" r="10"/><circle cx="218" cy="58" r="10"/><circle cx="42" cy="185" r="10"/></g>
+<path stroke="#d6ff71" stroke-dasharray="9 8" d="M-28 -142L79 -99M101 -86Q170 -40 211 45"/>
+<path stroke="#d6ff71" d="M193 38L212 47L217 28"/>
+</g>
+<rect width="100%" height="100%" filter="url(#turf)" opacity=".22" style="mix-blend-mode:soft-light"/>
+<rect width="100%" height="100%" fill="url(#shade)"/>
+</svg>
