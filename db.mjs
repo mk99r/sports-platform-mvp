@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { mkdirSync } from "node:fs";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { randomBytes, scryptSync, createHash } from "node:crypto";
@@ -10,6 +11,7 @@ export function hash(p, s = secret()) {
 export const local = !process.env.DATABASE_URL;
 if (local && process.env.NODE_ENV === "production")
   throw Error("Set DATABASE_URL");
+if (local && !process.env.DATA_DIR) mkdirSync("data", { recursive: true });
 const db = local
   ? new PGlite(process.env.DATA_DIR || "./data/club")
   : new pg.Pool({ connectionString: process.env.DATABASE_URL });

@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!main.jsx
+!style.css
+!public/
+!public/**
+!db.mjs
+!engine.mjs
+!server.mjs

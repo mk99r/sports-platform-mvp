@@ -1,0 +1,33 @@
+# Playra | Kick Sports demo
+
+## Launch
+
+Use Node 24 and npm. In the project folder run `npm ci`, `npm run build`, then `npm start`. Open [the local app](http://127.0.0.1:4173). No credentials or network connection are needed after installing packages. Use a single server process per local data directory. Shut down with Ctrl+C and wait for exit before restarting.
+
+The local-only seed runs once on first launch. The four sign-in buttons use these accounts with password `KickDemo!26`.
+
+| Email | Access |
+| --- | --- |
+| player@playra.test | Alex, individual player |
+| manager@playra.test | Omar, Kick Sports manager |
+| staff@playra.test | Sam, assigned referee |
+| admin@playra.test | Layla, platform administrator |
+
+Use fictional data. The example roster, schedules and payment entries are seeded for demonstration. No player performance statistics are seeded. The venue location is city-level. Confirm the actual address, operating hours and commercial terms before use.
+
+## A five-minute presentation
+
+1. Enter as Player. Open Discover, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. View My matches. Cancel to show the refund, then join again.
+2. Sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
+3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and open Profile for the result, then find the completed match in My matches.
+4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
+5. In Admin, add a venue. Have a test account registered first, then select it in Users, assign Manager and choose the venue. Role changes invalidate old sessions. Use Settings for sports, commission percentage on future payments and in-app wordmark. Search Matches and review Finance or export CSV.
+
+Return to a navigation item to fetch fresh data after actions in another browser. The back button within match details returns to the list. Times are Dubai local time, prices in AED. A player on the waitlist receives an in-app notice when a spot opens and must confirm before another player takes it.
+
+## Troubleshooting
+
+- If the calendar seed is in the past, create future slots or start a fresh demo by setting DATA_DIR to an unused folder such as `./data/demo2` before starting. Keep the original directory intact.
+- If a forced exit leaves a database lock, first verify that no instance is using that directory. Preserve it for recovery. Use a fresh directory for a new demo. Never run multiple instances against the same PGlite files.
+- Local password recovery prints a one-use code in the server terminal, valid for 15 minutes. The reset form needs the same email and a new password of at least eight characters.
+- Windows PowerShell can run `npm.cmd` if script execution is restricted. Do not use the Vite development server alone. The Express process serves the built UI and API together.

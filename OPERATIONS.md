@@ -1,0 +1,54 @@
+# Architecture and deployment
+
+## Runtime
+
+A single Node 24 process serves a Vite React client and a JSON API on the same origin. The client uses JavaScript JSX, plain CSS, Inter, Barlow Condensed and Lucide. The temporary brand is Playra. The database settings row controls the wordmark. Change the document title, static assets and sample clip separately for a rebrand.
+
+- **main.jsx** renders the role-dependent workspace and shared cards, forms, schedule and reports. English copy is inline. The HTML lang and dir attributes, logical spacing and Dubai formatting helpers are starting points for localization. Extract a message catalog, mirror directional graphics and test RTL before enabling Arabic.
+- **server.mjs** handles sessions, password reset, request limits, origin checks, static files and errors. Local credentials use salted scrypt hashes. Random session IDs are stored as digests with 24-hour expiry and sent using HttpOnly SameSite Strict cookies. Network database mode requires HTTPS cookies.
+- **engine.mjs** dispatches authenticated commands. The server reads the actor from the session, limits reads to venue membership, referee assignment or player ownership, and checks permissions again on writes. Zod validates inputs. Player rosters expose first names only, not contact details. Staff receive operational booking information including payment status. Admin actions and financial changes write audit events.
+- **db.mjs** implements a common parameterized query and transaction layer over PGlite or a pg connection pool. Local PGlite uses a single database instance and serialized transactions. Network PostgreSQL locks facilities during scheduling and match rows before computing remaining capacity. The partial unique booking index and unique receipt and refund constraints provide additional protection. All writers must use this API to preserve cross-table invariants.
+- **supabase/migrations/001_core.sql** creates the relational model and defaults. Row-level security is enabled on every table with closed public policies. The API uses the database owner privilege to perform operations. Tenant isolation is enforced in server code, with no direct client access. There are no per-tenant Supabase Auth JWT policies. Never put this connection string into a Vite variable or ship it to clients.
+
+## Relationships and business rules
+
+Each profile has a role and at most one staff or manager venue membership. Facilities belong to a venue and a configurable sport. Operating hours belong to facilities. Matches also represent private hires and availability blocks. Drafts reserve time. Slot overlap uses a half-open interval, so adjacent reservations are allowed. Hours use integer values and the same pattern each day. Blocks handle exceptions. A venue can have any number of facilities. Use Settings to activate another sport, then create its facilities and matches.
+
+Registrations reference matches and profiles. Match players record attendance, side and goals. Match results and player statistics are written together on completion for checked-in players. Team sides A/B are currently stored on participation records. Teams and subscriptions are reserved for expansion. Notifications belong to profiles. Approaching matches are derived within 24 hours. Full and nearly full status comes from live registrations. Below minimum at cutoff appears under Needs review for manual intervention. Managers must cancel explicitly to trigger refunds.
+
+A booking has one payment and at most one refund. Simulation writes pending then paid or failed inside the transaction. A decline leaves a cancelled entry and does not consume capacity. Cancellation of a paid test booking records a simulated refund. For manual hires, cancellation leaves a pending refund until the manager or admin supplies a receipt reference. Reports use booking creation date, show paid gross volume and exclude refunded amounts. Fees are computed using the configured percentage at receipt time. Amounts include demo transactions. No profit, remittance or payout is inferred.
+
+## Configuration
+
+Set environment variables on the server. No dotenv loader is used. The frontend needs no secrets.
+
+| Variable | Purpose |
+| --- | --- |
+| DATABASE_URL | Omit for loopback demo. For remote PostgreSQL use a verified TLS connection string from a server-side secret manager. |
+| DATA_DIR | Local persistent folder, default ./data/club. Use memory:// only for temporary tests. |
+| PORT | HTTP port, default 4173. Tests use 4188. |
+| ORIGIN | Exact browser origin without trailing slash. Required for a hosted domain, for example https://sports.example.org. |
+| NODE_ENV | Set production for hosted deployments. A network database is mandatory in that mode. |
+| BROWSER_CHANNEL | Optional Playwright channel, defaults to msedge. Set chromium with Playwright Chromium installed on Linux. |
+
+GITHUB_TOKEN is unrelated to application execution. No token is saved in this project.
+
+## Hosted staging procedure
+
+1. Provision a private, empty PostgreSQL database or a separate Supabase project. Back up existing data before migrations. Use an isolated schema owner for the application tables. Deny direct access from anonymous and authenticated web roles. Check grants and verify RLS with actual roles on the target instance.
+2. As the future table owner apply the migration once with `psql -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/001_core.sql` using standard secure PostgreSQL connection environment settings. The SQL editor is another option if the same owner will run the backend. There is no hosted seed of demo credentials.
+3. Build with `docker build -t playra .`, run with DATABASE_URL, ORIGIN, NODE_ENV=production and PORT configured through the host, and terminate TLS at a reverse proxy. Alternatively use Node 24, `npm ci`, `npm run build`, `npm start`. Keep /api and the app on the same HTTPS origin. Restrict staging access. A static Vercel deployment alone cannot run this API.
+4. Register the first admin through a restricted session and verify their identity independently. From the database owner console select the exact new profile and run `UPDATE profiles SET role='admin' WHERE id='<verified-profile-uuid>' AND role='player';` replacing the placeholder. Check that exactly one row changed. Record this bootstrap in the deployment log. Sign in again. Create venues, assign registered managers and staff, then configure facilities. Manager accounts can suspend or enable assigned staff and change result permission. Initial assignments are admin-only.
+5. Verify access boundaries, session cookies, registration, time display, concurrent last-spot booking and rollback on the hosted database. Store encrypted backups and run restore drills. This staging path and Docker build were not exercised locally.
+
+## Verification
+
+Run `npm run verify` after installation with Edge available. This builds production assets and starts a private Playwright server using in-memory PostgreSQL. Keep DATABASE_URL unset and NODE_ENV out of production for tests. See acceptance.mjs and flows.spec.mjs. The suite checks API isolation and concurrent booking, test and manual payment flows, refunds, admin reassignment, mobile registration, cancellation and rebooking, venue setup, scoring, replay attachment and admin search. Automated accessibility checks cover the player home and width checks cover 375, 768 and 1440 pixels. Screenshots are in test-results. The sample clip can be regenerated with `node sample.mjs`.
+
+## Before real customers
+
+- Provision managed PostgreSQL and validate cross-venue access and concurrency against real independent connections. The local race test exercises serialized PGlite. For direct Supabase access, integrate Supabase Auth, map identities, replace closed policies with verified per-tenant policies and move sensitive operations into trusted transactions. Do not enable broad policies. Use a least-privileged service role, tamper-resistant audit retention and secrets rotation.
+- Add verified registration, hosted email recovery, MFA for privileged roles, distributed rate limits, session revocation administration and monitoring. The existing login limiter is per process. Hosted reset is disabled. Add email, SMS or push providers only if required. In-app notifications work without credentials.
+- Obtain a UAE merchant account and server credentials. Replace testGateway with a provider adapter, add expiring reservations, verified idempotent webhook settlement and reconciliation for failures, partial refunds and chargebacks. Never mark a payment paid on a client callback. The existing simulator stays enabled in staging. It does not move money or collect card data.
+- Use protected object storage, image verification and signed media delivery for private assets. Photos currently use small data URLs. Linked video visibility protects the record, not access to an external URL. The bundled title card is public. No AI camera or tracking provider is connected.
+- Review sport-specific score validation, time gating, dispute resolution, roster privacy, financial reconciliation and account retention. Add pagination, background expiry and notification jobs, and load, accessibility, RTL and device testing before wider rollout.

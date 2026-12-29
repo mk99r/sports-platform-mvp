@@ -174,7 +174,7 @@ function Art() {
   );
 }
 const status = (g) =>
-  g.status !== "Open"
+  g.kind !== "Match" || g.status !== "Open"
     ? g.status
     : Date.parse(g.deadline) <= Date.now()
       ? g.count < g.minimum
