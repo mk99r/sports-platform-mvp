@@ -1,3 +1,30 @@
+.athlete .chooseCommunity {
+  max-width: 460px;
+  margin: 6vh auto;
+  padding: 24px;
+  background: #0c192c;
+  border: 1px solid #233853;
+  border-radius: 20px;
+}
+.athlete .chooseCommunity h1 {
+  font-size: 25px;
+  margin-top: 24px;
+}
+.athlete .chooseCommunity p,
+.athlete .casualNotice {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c3d2e5;
+}
+.athlete .casualNotice {
+  border-left: 3px solid #00e4f3;
+  padding: 9px 12px;
+  background: #092332;
+  border-radius: 6px;
+}
+.athlete .casualNotice strong {
+  color: #00e4f3;
+}
 .personal {
   display: grid;
   gap: 24px;

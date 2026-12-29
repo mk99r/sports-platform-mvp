@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Shield, Users } from "lucide-react";
 import { Field, Form } from "./ui";
-import { options } from "./domain";
 
 function Membership({ team, run }) {
   const [show, setShow] = useState(false);
@@ -62,7 +61,7 @@ export function ProfileTeams({ db, run }) {
   const create = mode === "Create";
   return (
     <div className="teamList">
-      <h2>My teams</h2>
+      <h2>{db.me.identity.name} teams</h2>
       {teams.map((team) => (
         <Membership key={team.id} team={team} run={run} />
       ))}
@@ -83,6 +82,15 @@ export function ProfileTeams({ db, run }) {
           </button>
         ))}
       </div>
+      {!!db.me.legacyTeams.length && (
+        <details>
+          <summary>Previous memberships</summary>
+          <p>These teams are saved separately from your primary sport.</p>
+          {db.me.legacyTeams.map((team) => (
+            <Membership key={team.id} team={team} run={run} />
+          ))}
+        </details>
+      )}
       {mode && (
         <Form
           key={mode}
@@ -104,7 +112,7 @@ export function ProfileTeams({ db, run }) {
                 minLength={2}
                 maxLength={60}
               />
-              <Field name="sport" items={options(db.sports)} />
+              <input type="hidden" name="sport" value={db.me.identity.sport} />
             </>
           ) : (
             <Field

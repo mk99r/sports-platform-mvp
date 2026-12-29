@@ -4,16 +4,22 @@ const str = z.string().trim().min(1).max(160),
   id = z.uuid(),
   num = z.coerce.number().int().min(0).max(100000);
 const money = z.coerce.number().min(0).max(999999).multipleOf(0.01);
-const gameQuery = `select m.*,f.venue,f.name as pitch,s.name as sport,v.name as club,v.location,
+const gameQuery = `select m.*,f.venue,f.name as pitch,s.name as sport,s.records_goals,v.name as club,v.location,
  v.active and f.active and s.active as available,sa.player as referee,
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
- from matches m join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=f.sport left join staff_assignments sa on sa.game=m.id`;
+ from matches m join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
 const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
 export async function operate({ one, all, save }, me, action, d, check) {
   const admin = me.role === "admin",
     manager = me.role === "manager",
     staff = me.role === "staff",
     player = me.role === "player";
+  const identity = player
+    ? await one(
+        "select i.id,i.sport,i.position,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and i.is_primary",
+        me.id,
+      )
+    : null;
   const owns = (v) => admin || (manager && v && v === me.venue);
   if (!admin && !player)
     check(
@@ -58,7 +64,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
       : [];
     const users = admin
       ? await all(
-          "select p.id,p.name,p.email,p.phone,p.city,p.position,p.sports,p.role,p.active,v.venue,v.can_score from profiles p left join venue_members v on v.player=p.id order by p.name",
+          "select p.id,p.name,p.email,p.phone,p.city,i.position,s.name sports,i.id identity_id,p.role,p.active,v.venue,v.can_score from profiles p left join sport_identities i on i.player=p.id and i.is_primary left join sports s on s.id=i.sport left join venue_members v on v.player=p.id order by p.name",
         )
       : manager
         ? await all(
@@ -67,8 +73,8 @@ export async function operate({ one, all, save }, me, action, d, check) {
           )
         : [];
     const stats = await all(
-      earnedStats + " where ps.player=$1 order by m.starts desc",
-      me.id,
+      earnedStats + " where i.id=$1 order by m.starts desc",
+      identity?.id || null,
     );
     if (player) {
       Object.assign(
@@ -78,14 +84,25 @@ export async function operate({ one, all, save }, me, action, d, check) {
           me.id,
         ),
       );
-      me.teams = await all(
-        `select c.id,c.name,s.name as sport,m.role,
+      me.identity = identity || null;
+      me.suggestedSport = identity ? null : me.sports;
+      me.sports = identity?.name || "";
+      me.position = identity?.position || "";
+      const memberships = await all(
+        `select c.id,c.name,s.name as sport,m.role,m.identity_id,c.sport sport_id,
         case when m.role='Captain' then c.invite_code end as invite_code,
         (select count(*)::int from club_members r where r.club=c.id and r.left_at is null) as members
         from club_members m join clubs c on m.club=c.id join sports s on s.id=c.sport
         where m.player=$1 and m.left_at is null order by m.created_at`,
         me.id,
       );
+      me.teams = memberships.filter(
+        (t) =>
+          identity &&
+          t.identity_id === identity.id &&
+          t.sport_id === identity.sport,
+      );
+      me.legacyTeams = memberships.filter((t) => !t.identity_id);
     }
     if (player)
       me.progress = progression(
@@ -95,16 +112,19 @@ export async function operate({ one, all, save }, me, action, d, check) {
       );
     if (admin) {
       const totals = await all(
-        `select player,count(*)::int played,count(*) filter(where outcome='Win')::int wins,count(*) filter(where outcome='Draw')::int draws from (${earnedStats}) t group by player`,
+        `select identity_id,count(*)::int played,count(*) filter(where outcome='Win')::int wins,count(*) filter(where outcome='Draw')::int draws from (${earnedStats}) t group by identity_id`,
       );
       const tiers = new Map(
         totals.map((t) => [
-          t.player,
+          t.identity_id,
           progression(t.played, t.wins, t.draws).tier,
         ]),
       );
       for (const u of users)
-        if (u.role === "player") u.tier = tiers.get(u.id) ?? "Rookie";
+        if (u.role === "player")
+          u.tier = u.identity_id
+            ? (tiers.get(u.identity_id) ?? "Rookie")
+            : "Pending";
     }
     if (player)
       for (const g of games) {
@@ -124,7 +144,9 @@ export async function operate({ one, all, save }, me, action, d, check) {
         ...(admin || player ? [] : [me.venue]),
       ),
       sports: await all(
-        "select * from sports" + (admin ? "" : " where active"),
+        "select * from sports" +
+          (admin ? "" : " where active") +
+          " order by display_order,name",
       ),
       facilities:
         manager || admin
@@ -173,18 +195,27 @@ export async function operate({ one, all, save }, me, action, d, check) {
         await one("select id from sports where active and id=$1", data.sport),
         "Choose an active sport",
       );
+      check(
+        identity?.sport === data.sport,
+        "Create a team in your primary sport.",
+      );
       club = await save("clubs", data);
       await save("club_members", {
         club: club.id,
         player: me.id,
+        identity_id: identity.id,
         role: "Captain",
       });
     } else if (action === "club.join") {
       club = await one(
-        "select c.id from clubs c join sports s on s.id=c.sport where s.active and c.invite_code=$1 for update of c",
+        "select c.id,c.sport from clubs c join sports s on s.id=c.sport where s.active and c.invite_code=$1 for update of c",
         id.parse(d.code?.trim()),
       );
       check(club, "This team code is invalid or has expired.");
+      check(
+        identity?.sport === club.sport,
+        "This team requires a matching sport identity.",
+      );
       check(
         !(await one(
           "select id from club_members where club=$1 and player=$2 and left_at is null",
@@ -196,6 +227,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
       await save("club_members", {
         club: club.id,
         player: me.id,
+        identity_id: identity.id,
         role: "Member",
       });
     } else {
@@ -246,7 +278,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
       tiktok: handle,
       name: str,
       position: z.string().max(80),
-      sports: z.string().max(300),
+
       phone: z.string().max(30),
 
       city: str,
@@ -255,7 +287,16 @@ export async function operate({ one, all, save }, me, action, d, check) {
         .regex(/^(data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+)?$/)
         .max(400000),
     });
-    await save("profiles", data, me.id);
+    check(player && identity, "Confirm your primary sport first.");
+    check(
+      !("sport" in d) &&
+        !("identity_id" in d) &&
+        (!("sports" in d) || d.sports === identity.name),
+      "Your primary sport cannot be edited.",
+    );
+    const { position, ...personal } = data;
+    await save("sport_identities", { position }, identity.id);
+    await save("profiles", personal, me.id);
     return {};
   }
   if (["venue", "sport", "settings"].includes(action)) {
@@ -528,6 +569,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
         g.deadline > Date.now(),
       "Registration closed",
     );
+    check(identity, "Confirm your primary sport before booking.");
     const previous = list.find((x) => x.player === me.id);
     const waiting = action === "wait";
     check(
@@ -544,7 +586,16 @@ export async function operate({ one, all, save }, me, action, d, check) {
     );
     const booking = await save(
       "bookings",
-      { game: g.id, player: me.id, status: waiting ? "Waiting" : "Confirmed" },
+      {
+        game: g.id,
+        player: me.id,
+        ...(previous
+          ? {}
+          : identity.sport === g.sport_id
+            ? { identity_id: identity.id, participation: "identity" }
+            : { participation: "casual" }),
+        status: waiting ? "Waiting" : "Confirmed",
+      },
       previous?.id,
     );
     if (!waiting) {
@@ -659,8 +710,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
     check(present.length, "Check players in first");
     const totals = { A: 0, B: 0 };
     for (const x of present) {
-      const goals =
-        g.sport === "Football" ? num.parse(d.goals?.[x.id] ?? 0) : 0;
+      const goals = g.records_goals ? num.parse(d.goals?.[x.id] ?? 0) : 0;
       totals[x.side] += goals;
       await all(
         "update match_players set goals=$1 where booking=$2",
@@ -668,12 +718,14 @@ export async function operate({ one, all, save }, me, action, d, check) {
         x.id,
       );
       const delta = (score.a - score.b) * (x.side === "A" ? 1 : -1);
-      await save("player_statistics", {
-        game: g.id,
-        player: x.player,
-        goals,
-        outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
-      });
+      // Keep legacy results for later confirmation. Casual attendance never earns a stat.
+      if (x.participation !== "casual")
+        await save("player_statistics", {
+          game: g.id,
+          player: x.player,
+          goals,
+          outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
+        });
       await notify(
         x.player,
         "Result published • " + score.a + " – " + score.b + " • " + label,

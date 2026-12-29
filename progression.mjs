@@ -25,9 +25,10 @@ export function progression(played, wins, draws) {
 }
 
 export const earnedStats = `
-  select ps.* from player_statistics ps
+  select ps.*,i.id identity_id from player_statistics ps
   join matches m on m.id=ps.game and m.status='Completed'
   join match_results r on r.game=m.id
   join bookings b on b.game=m.id and b.player=ps.player and b.status='Confirmed'
+  join sport_identities i on i.id=b.identity_id and i.player=ps.player and i.sport=m.sport_id and b.participation='identity'
   join match_players mp on mp.booking=b.id and mp.checked
 `;

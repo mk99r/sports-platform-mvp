@@ -103,7 +103,7 @@ function Summary({ me, photo, results, today }) {
           <dd className="tierTitle">{tier}</dd>
         </div>
         <div>
-          <dt>Sports</dt>
+          <dt>Primary sport</dt>
           <dd>{me.sports || "Not set"}</dd>
         </div>
         <div>
@@ -145,11 +145,11 @@ function Summary({ me, photo, results, today }) {
   );
 }
 
-function Record({ stats }) {
+function Record({ stats, sport }) {
   const count = (outcome) => stats.filter((s) => s.outcome === outcome).length;
   return (
     <>
-      <h2>My stats</h2>
+      <h2>{sport} stats</h2>
       <div className="recordStats">
         {[
           [CalendarDays, "Played", stats.length],
@@ -167,7 +167,7 @@ function Record({ stats }) {
     </>
   );
 }
-function FixtureRow({ game: g, open, outcome }) {
+function FixtureRow({ game: g, open, outcome, casual }) {
   return (
     <button className="personalGame" onClick={() => open(g)}>
       <span>
@@ -179,6 +179,7 @@ function FixtureRow({ game: g, open, outcome }) {
           {g.sport} · {g.format}
         </b>
         <small>
+          {casual ? "Casual · " : ""}
           {g.club} · {g.pitch}
         </small>
       </span>
@@ -277,39 +278,44 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
                 min="1900-01-01"
                 max={date(now)}
               />
-              {[
-                "name",
-                "phone",
-                "city",
-                "sports",
-                "position",
-                "instagram",
-                "tiktok",
-              ].map((k) => (
-                <Field
-                  key={k}
-                  name={k}
-                  label={
-                    {
-                      sports: "Preferred sports (comma separated)",
-                      instagram: "Instagram username",
-                      tiktok: "TikTok username",
-                    }[k] || k
-                  }
-                  optional={!["name", "city"].includes(k)}
-                  value={me[k] || ""}
-                />
-              ))}
+              {["name", "phone", "city", "position", "instagram", "tiktok"].map(
+                (k) => (
+                  <Field
+                    key={k}
+                    name={k}
+                    label={
+                      {
+                        instagram: "Instagram username",
+                        tiktok: "TikTok username",
+                      }[k] || k
+                    }
+                    optional={!["name", "city"].includes(k)}
+                    value={me[k] || ""}
+                  />
+                ),
+              )}
             </Form>
           </section>
         </details>
       </div>
       <div className="profileActivity">
-        <Record stats={stats} />
+        <Record stats={stats} sport={me.identity.name} />
         <div className="bookedGames">
           <h2>Booked matches</h2>
           {booked.length ? (
-            booked.map((g) => <FixtureRow key={g.id} game={g} open={open} />)
+            booked.map((g) => (
+              <FixtureRow
+                key={g.id}
+                game={g}
+                open={open}
+                casual={bookings.some(
+                  (b) =>
+                    b.game === g.id &&
+                    b.status === "Confirmed" &&
+                    b.participation === "casual",
+                )}
+              />
+            ))
           ) : (
             <div className="noFixtures">
               <span>No upcoming bookings</span>
@@ -321,7 +327,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
         </div>
         <ProfileTeams db={db} run={run} />
         <div className="pastGames">
-          <h2>Match history</h2>
+          <h2>{me.identity.name} match history</h2>
           {results.length ? (
             results.map((s) => (
               <FixtureRow

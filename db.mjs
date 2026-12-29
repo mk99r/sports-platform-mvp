@@ -161,6 +161,47 @@ if (
   });
 }
 
+export async function createPrimary({ one, all, save }, player, sport, check) {
+  const account = await one(
+    "select position,sports from profiles where id=$1 and role='player' for update",
+    player,
+  );
+  check(
+    account &&
+      (await one("select id from sports where id=$1 and active", sport)),
+    "Choose an active primary sport",
+  );
+  check(
+    !(await one(
+      "select id from sport_identities where player=$1 and is_primary",
+      player,
+    )),
+    "Primary sport already confirmed",
+  );
+  const identity = await save("sport_identities", {
+    player,
+    sport,
+    is_primary: true,
+    position: account.position || "",
+  });
+  await all(
+    `update bookings b set identity_id=i.id,participation='identity'
+ from matches m join sport_identities i on i.sport=m.sport_id
+ where b.player=i.player and i.id=$1 and b.game=m.id and b.participation='legacy'`,
+    identity.id,
+  );
+  await all(
+    "update bookings set participation='casual' where player=$1 and participation='legacy' and game in (select id from matches where status not in ('Completed','Cancelled'))",
+    player,
+  );
+  await all(
+    "update club_members m set identity_id=$1 from clubs c where m.club=c.id and m.player=$2 and c.sport=$3 and m.identity_id is null",
+    identity.id,
+    player,
+    sport,
+  );
+  return identity;
+}
 export const closeDatabase = () => (local ? db.close() : db.end());
 if (local) {
   await db.exec(
@@ -242,6 +283,31 @@ if (local) {
       readFileSync("supabase/migrations/003_player_identity.sql", "utf8"),
     );
     await one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
+  await db.transaction(async (c) => {
+    const q = queries(c),
+      version = "004_sport_identities";
+    if (
+      await q.one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/004_sport_identities.sql", "utf8"),
+    );
+    // Only preconfigure the built-in sample accounts. Real players confirm in person.
+    for (const row of await q.all(
+      `select p.id,s.id sport from profiles p join sports s on s.name=p.sports and s.active where p.role='player' and p.email ~ '^(player|demo[4-9]|demo1[01])@playra[.]test$'`,
+    ))
+      await createPrimary(q, row.id, row.sport, (ok) => {
+        if (!ok) throw Error("Demo identity");
+      });
+    await q.one(
       "insert into schema_migrations(version) values ($1) returning version",
       version,
     );

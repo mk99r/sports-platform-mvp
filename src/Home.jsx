@@ -284,7 +284,9 @@ export function Home({ db, open, selection, setSelection }) {
   }, []);
   const days = fortnight(now);
   const sports = [...db.sports].sort(
-    (a, b) => Number(b.name === "Football") - Number(a.name === "Football"),
+    (a, b) =>
+      Number(b.id === db.me.identity.sport) -
+      Number(a.id === db.me.identity.sport),
   );
   const sport =
     sports.find((s) => s.name === selection.sport)?.name ||

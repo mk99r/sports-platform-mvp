@@ -52,6 +52,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Create account");
   await field("name", "Aisha Noor");
+  await page.locator("[name=sport]").selectOption({ label: "Football" });
   await field("email", "aisha@example.com");
   await field("password", "secret12345");
   await click("Create account");
@@ -182,6 +183,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   });
   await api(other, "register", {
     name: "Opponent",
+    sport: facilities.find((f) => f.sport_name === "Football").sport,
     email: "race@test.example",
     password: "KickDemo!26",
   });
@@ -431,5 +433,38 @@ test("five sports and read-only player tier", async ({ page }) => {
   await click("Profile");
   await expect(page.locator(".tierTitle")).toContainText("Rookie");
   await page.locator(".editProfile summary").click();
-  await expect(page.locator("[name=skill],[name=tier]")).toHaveCount(0);
+  await expect(
+    page.locator("[name=skill],[name=tier],[name=sports]"),
+  ).toHaveCount(0);
+});
+
+test("primary community and casual booking notice", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  await page.goto("/");
+  await click("Get Started");
+  await page.locator("[name=name]").fill("Court Player");
+  await page
+    .locator("[name=email]")
+    .fill("court" + Date.now() + "@example.com");
+  await page.locator("[name=password]").fill("demoPassword123");
+  await expect(page.locator("[name=sport]")).toHaveValue("");
+  await page.locator("[name=sport]").selectOption({ label: "Badminton" });
+  await click("Create account");
+  await expect(page.locator(".personalGrid")).toContainText("Badminton");
+  await click("Discover");
+  await expect(page.locator(".choices [aria-pressed=true]")).toHaveText(
+    "Badminton",
+  );
+  await click("Home");
+  await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
+    "Badminton",
+  );
+  await click("Tennis");
+  await page.locator(".matchStrip").first().click();
+  await expect(page.locator(".casualNotice")).toContainText("Badminton");
+  await click("Profile");
+  await expect(page.locator(".personalGrid")).toContainText("Badminton");
+  await expect(page.locator(".recordStats b")).toHaveText(["0", "0", "0", "0"]);
 });

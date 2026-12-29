@@ -178,7 +178,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                 >
                   <Field type="number" name="a" label="Team A" />
                   <Field type="number" name="b" label="Team B" />
-                  {g.sport === "Football" &&
+                  {g.records_goals &&
                     list
                       .filter((x) => x.checked)
                       .map((x) => (

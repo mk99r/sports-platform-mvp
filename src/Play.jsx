@@ -13,7 +13,7 @@ export function availability(g) {
   if (g.count >= g.capacity) return "Full";
   return g.count >= g.capacity * 0.7 ? "Almost full" : "Open";
 }
-export function GameRow({ g, open, label }) {
+export function GameRow({ g, open, label, participation }) {
   const left = g.capacity - g.count;
   return (
     <button className="game" onClick={() => open(g)}>
@@ -29,7 +29,13 @@ export function GameRow({ g, open, label }) {
         <small>
           {g.club} · {g.pitch}
         </small>
-        <small>Friendly</small>
+        <small>
+          {participation === "casual"
+            ? "Casual friendly"
+            : participation === "legacy"
+              ? "Legacy friendly"
+              : "Friendly"}
+        </small>
         <span className="places">
           {Array.from({ length: Math.min(g.capacity, 20) }, (_, i) => (
             <i
@@ -61,7 +67,7 @@ export function Play({ db, filters, F, open }) {
   const { games, sports, venues, bookings } = db;
   const selectedSport =
     filters.sport ||
-    sports.find((s) => s.name === "Football")?.name ||
+    sports.find((s) => s.id === db.me.identity.sport)?.name ||
     sports[0]?.name;
   const future = games.filter(
     (g) =>

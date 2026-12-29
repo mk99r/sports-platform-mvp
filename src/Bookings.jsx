@@ -19,6 +19,7 @@ export function Matches({ db, open, receipt, go }) {
             <GameRow
               key={b.id}
               g={get(b)}
+              participation={b.participation}
               open={open}
               label={
                 b.status === "Confirmed" && !future(b)
@@ -58,6 +59,9 @@ export function Matches({ db, open, receipt, go }) {
             {current.method} payment · {current.payment} ·{" "}
             {money(current.amount)}
           </strong>
+          {current.participation === "casual" && (
+            <p>Casual friendly · No stats or XP</p>
+          )}
           <p>Booking reference {current.id.slice(0, 8).toUpperCase()}</p>
         </section>
       )}
@@ -125,6 +129,9 @@ export function Detail({ db, g, go, back, run, busy }) {
     full = g.count >= g.capacity;
   const result = results.find((x) => x.game === g.id),
     video = videos.find((x) => x.game === g.id);
+  const casual = b
+    ? b.participation === "casual"
+    : g.sport_id !== db.me.identity.sport;
   const cutoff = day(g.deadline) + " · " + time(g.deadline) + " GST";
   const pay = (fail) =>
     run("join", { game: g.id, price: g.price, fail }, (r) =>
@@ -212,6 +219,16 @@ export function Detail({ db, g, go, back, run, busy }) {
                 ? "Review booking"
                 : b?.status || "Booking rules"}
             </h2>
+            {b?.participation === "legacy" ? (
+              <p>Archived result · Outside your primary sport</p>
+            ) : (
+              casual && (
+                <p className="casualNotice">
+                  <strong>Casual only</strong> · This friendly won’t affect your{" "}
+                  {db.me.identity.name} record, XP, rankings or achievements.
+                </p>
+              )
+            )}
             <p>
               Book or cancel before {cutoff} for a full refund. Checked-in spots
               cannot be cancelled.

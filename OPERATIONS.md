@@ -60,3 +60,11 @@ After 001, apply `supabase/migrations/002_racket_sports.sql` once on hosted Post
 The API derives tiers on each read through progression.mjs. Each checked-in, confirmed participant with a completed match, recorded result and participation statistics earns 10 XP plus 5 for a win or 2 for a draw. Thresholds are Rookie 0, Regular 30, Contender 100, Pro 250 and Elite 500. Legacy skill labels have no influence. These tiers measure cumulative experience across sports, independently of event difficulty. This uses the existing official score submission workflow. A separate independent verification workflow is still pending.
 
 After migration 002, apply `supabase/migrations/003_player_identity.sql` once on hosted PostgreSQL before deploying the updated API. Local PGlite runs it automatically.
+
+## Sport identities (004)
+
+For hosted PostgreSQL, back up first, pause writes, and run supabase/migrations/004_sport_identities.sql after 003 in one transaction. Deploy the API and frontend together. Local PGlite runs the migration once automatically. Restore the backup and matching application version together if rollback is necessary.
+
+Check that all fixtures have a sport and that existing booking, payment and result IDs remain intact. New registrations require an active sport UUID. Existing players confirm once, with an exact prior preference offered as a suggestion. Only built-in local sample players with matching preferences are preconfigured. Pending accounts show no earned tier until confirmation. A confirmed sport links matching legacy bookings and memberships, including checked-in verified results. Other completed bookings remain available in Matches and other memberships remain under Previous memberships. No competition or ranking credit is imported.
+
+Participation is fixed at booking or waitlist entry. Only identity bookings contribute to earnedStats. Use that query for future progression and achievement features. Never aggregate raw player_statistics by account for competitive purposes.

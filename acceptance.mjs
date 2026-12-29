@@ -28,13 +28,20 @@ for (const [c, role] of [
   [s, "staff"],
 ])
   await c("login", { email: role + "@playra.test", password });
+const catalogue = (await p("state")).sports;
+const football = catalogue.find((s) => s.name === "Football").id;
+await p(
+  "register",
+  { email: "missing@example.com", name: "Missing", password },
+  true,
+);
 await p("venue", {}, true);
 for (const [c, name] of [
   [p, "Fresh"],
   [q, "Other"],
 ]) {
   const email = name + key + "@example.com";
-  await c("register", { name, email, password });
+  await c("register", { name, email, password, sport: football });
   assert.equal((await c("state")).me.progress.tier, "Rookie");
   await c(
     "profile",
@@ -70,7 +77,7 @@ assert.equal(identity.birth_date, "1995-01-12");
 assert.equal(identity.instagram, "player_test");
 await p("club.create", {
   name: "Falcons",
-  sport: (await p("state")).sports[0].id,
+  sport: football,
 });
 const captain = (await p("state")).me.teams[0];
 assert.equal(captain.role, "Captain");
@@ -177,6 +184,71 @@ await m("score", { game: second, a: 0, b: 1 }, true);
 const earned = (await winner("state")).me.progress;
 assert.equal(earned.points, 30);
 assert.equal(earned.tier, "Regular");
+const casualPlayer = client();
+const tennis = catalogue.find((s) => s.name === "Tennis").id;
+await casualPlayer("register", {
+  name: "Tennis player",
+  email: key + "tennis@example.com",
+  password,
+  sport: tennis,
+});
+const tennisIdentity = (await casualPlayer("state")).me.identity;
+assert.equal(tennisIdentity.sport, tennis);
+await casualPlayer("identity.confirm", { sport: football }, true);
+await casualPlayer(
+  "club.create",
+  { sport: football, name: "Wrong sport" },
+  true,
+);
+await casualPlayer(
+  "club.join",
+  { code: (await p("state")).me.teams[0].invite_code },
+  true,
+);
+await casualPlayer(
+  "profile",
+  {
+    name: "Tennis player",
+    city: "RAK",
+    sports: "Football",
+    position: "",
+    phone: "",
+    photo: "",
+  },
+  true,
+);
+const { id: mixed } = await m("schedule", {
+  ...plan,
+  capacity: 2,
+  status: "Open",
+  starts: date + "T16:00Z",
+  ends: date + "T17:00Z",
+});
+const guest = await casualPlayer("join", {
+  game: mixed,
+  price: 30,
+  identity_id: identity.identity.id,
+  participation: "identity",
+});
+const regular = await winner("join", { game: mixed, price: 30 });
+await m("status", { game: mixed, status: "Confirmed" });
+await s("check", { game: mixed, booking: guest.id, side: "A" });
+await s("check", { game: mixed, booking: regular.id, side: "B" });
+await m("score", { game: mixed, a: 1, b: 0, goals: { [guest.id]: 1 } });
+const after = await casualPlayer("state");
+assert.equal(after.stats.length, 0);
+assert.equal(after.me.progress.points, 0);
+assert.equal(after.bookings[0].participation, "casual");
+assert.equal(after.bookings[0].identity_id, null);
+assert(after.results.some((r) => r.game === mixed));
+assert.equal((await winner("state")).me.progress.points, 40);
+assert.equal(
+  (await a("state")).users.find((u) => u.id === after.me.id).tier,
+  "Rookie",
+);
+console.log(
+  "PASS separate sport credit, club eligibility and casual result retention",
+);
 assert((await m("state")).results.some((x) => x.game === game));
 await a("user", {
   id: account.id,

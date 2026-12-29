@@ -1,6 +1,7 @@
 import express from "express";
 import { z } from "zod";
 import {
+  createPrimary,
   closeDatabase,
   transaction,
   local,
@@ -77,13 +78,14 @@ app.post("/api", async (req, res) => {
           await all("delete from sessions where player=$1", user.id);
           return {};
         }
-        if (action === "register")
+        if (action === "register") {
           user = await save("profiles", {
             name: z.string().trim().min(2).max(80).parse(d.name),
             email,
             password: hash(password),
           });
-        else
+          await createPrimary(q, user.id, z.uuid().parse(d.sport), check);
+        } else
           check(
             user?.active &&
               hash(password, user.password.split(":")[0]) === user.password,
@@ -115,7 +117,18 @@ app.post("/api", async (req, res) => {
       );
       if (!me) {
         check(action === "state", "Sign in first");
-        return { local, settings: await one("select brand from settings") };
+        return {
+          local,
+          sports: await all(
+            "select id,name from sports where active order by display_order,name",
+          ),
+          settings: await one("select brand from settings"),
+        };
+      }
+      if (action === "identity.confirm") {
+        check(me.role === "player");
+        await createPrimary(q, me.id, z.uuid().parse(d.sport), check);
+        return {};
       }
       return operate(q, me, action, d, check);
     });

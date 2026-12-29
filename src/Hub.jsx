@@ -71,7 +71,7 @@ export function Dots({ items, index, set }) {
     </div>
   );
 }
-export function Welcome({ settings, onStart, onSignIn }) {
+export function Welcome({ sports, settings, onStart, onSignIn }) {
   const [index, set] = useState(0);
   const slides = [
     ["Every game", "counts.", "Play. Compete. Connect."],
@@ -93,14 +93,12 @@ export function Welcome({ settings, onStart, onSignIn }) {
         </h1>
         <p>{subtitle}</p>
         <div className="sportStrip">
-          {["Football", "Cricket", "Basketball", "Badminton", "Tennis"].map(
-            (name) => (
-              <span key={name}>
-                <SportIcon name={name} />
-                {name}
-              </span>
-            ),
-          )}
+          {sports.map(({ name }) => (
+            <span key={name}>
+              <SportIcon name={name} />
+              {name}
+            </span>
+          ))}
         </div>
         <button className="primary" onClick={onStart}>
           Get Started <ArrowRight />

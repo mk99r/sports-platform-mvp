@@ -12,6 +12,16 @@ import "./style.css";
 import "./src/athletic.css";
 import "./src/visual.css";
 import { Welcome } from "./src/Hub";
+function SportChoice({ sports, value = "" }) {
+  return (
+    <Field
+      name="sport"
+      label="Primary sport"
+      value={value}
+      items={[["", "Choose your sport"], ...sports.map((s) => [s.id, s.name])]}
+    />
+  );
+}
 function App() {
   const { db, msg, M, busy, run, refresh } = useSession();
   const [intro, showIntro] = useState(true);
@@ -40,6 +50,7 @@ function App() {
   if (!me && intro)
     return (
       <Welcome
+        sports={db.sports}
         settings={settings}
         onStart={() => {
           A("Create account");
@@ -88,7 +99,16 @@ function App() {
                   : sign(auth === "Sign in" ? "login" : "register", d)
             }
           >
-            {auth === "Create account" && <Field name="name" />}
+            {auth === "Create account" && (
+              <>
+                <Field name="name" />
+                <SportChoice sports={db.sports} />
+                <small>
+                  Your primary sport sets your teams, stats and XP. You can
+                  still play other sports casually.
+                </small>
+              </>
+            )}
             <Field name="email" type="email" />
             {auth === "Reset password" && <Field name="code" />}
             {auth !== "Get reset code" && (
@@ -135,6 +155,42 @@ function App() {
       </div>
     );
 
+  if (me.role === "player" && !me.identity) {
+    const suggestion = db.sports.find(
+      (s) => s.name.toLowerCase() === me.suggestedSport?.trim().toLowerCase(),
+    );
+    return (
+      <main className="athlete">
+        <section className="chooseCommunity">
+          <Logo {...settings} />
+          <h1>Choose your primary sport</h1>
+          <p>
+            This is a one-time choice. Only verified results in this sport will
+            count toward your stats and XP. Other bookings and past results stay
+            in Matches.
+          </p>
+          <p>
+            Your existing teams stay saved. Only teams in your primary sport
+            appear in your active roster.
+          </p>
+          <Form
+            label="Confirm primary sport"
+            on={(d) => run("identity.confirm", d)}
+          >
+            <SportChoice sports={db.sports} value={suggestion?.id} />
+            <label className="toggle">
+              <input type="checkbox" required />I understand this choice is
+              permanent for this profile.
+            </label>
+          </Form>
+          <button className="link" onClick={() => sign("logout")}>
+            Sign out
+          </button>
+        </section>
+        {toast}
+      </main>
+    );
+  }
   const props = { db, sign, run, busy, toast, M, setup, refresh };
   return me.role === "player" ? (
     <Player key={me.id} {...props} />

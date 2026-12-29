@@ -43,3 +43,7 @@ The local Kick Sports demo fills the next two weeks once per Dubai date using fr
 Edit your optional date of birth and social usernames in Profile. Streak counts consecutive seven-day windows back from today with at least one checked-in result each. Confirmed bookings disappear at the scheduled end or on refresh after completion or cancellation. Recorded results remain in match history.
 
 Create a team, select Invite and share the code with another player. They can enter it under Join team. Only captains can replace codes. Members can leave. Team challenges and competitions are future features.
+
+## Primary sport
+
+Register with Badminton and open Home or Discover. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
