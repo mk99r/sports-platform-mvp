@@ -1,0 +1,185 @@
+import {z} from 'zod'
+const str=z.string().trim().min(1).max(160),id=z.uuid(),num=z.coerce.number().int().min(0).max(100000)
+const money=z.coerce.number().min(0).max(999999).multipleOf(.01)
+const gameQuery=`select m.*,f.venue,f.name as pitch,s.name as sport,v.name as club,v.location,
+ v.active and f.active and s.active as available,sa.player as referee,
+ (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
+ from matches m join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=f.sport left join staff_assignments sa on sa.game=m.id`
+const bookingQuery=`select b.*,p.name,mp.checked,mp.side,mp.goals,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`
+export async function operate({one,all,save},me,action,d,check){
+ const admin=me.role==='admin',manager=me.role==='manager',staff=me.role==='staff',player=me.role==='player'
+ const owns=v=>admin||manager&&v&&v===me.venue
+ if(!admin&&!player)check(me.venue&&await one('select id from venues where active and id=$1',me.venue))
+ const settings=await one('select * from settings')
+ if(action==='state'){
+ const games=await all(gameQuery+(admin?'':manager?' where f.venue=$1':staff?' where f.venue=$1 and sa.player=$2':" where m.kind='Match' and ((v.active and s.active and f.active and m.status not in ('Draft','Cancelled','Completed')) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))")+' order by starts',...admin?[]:manager?[me.venue]:staff?[me.venue,me.id]:[me.id])
+ const ids=games.map(g=>g.id)
+ const bookings=await all(bookingQuery+' where b.game=any($1::uuid[])'+(player?' and b.player=$2':'')+' order by b.created_at desc',ids,...player?[me.id]:[])
+ if(player||staff)for(const b of bookings)delete b.commission
+ const roster=player?await all("select b.game,split_part(p.name,' ',1) as name from bookings b join profiles p on p.id=b.player where b.game=any($1::uuid[]) and b.status='Confirmed'",ids):[]
+ const users=admin?await all('select p.id,p.name,p.email,p.phone,p.city,p.skill,p.position,p.sports,p.role,p.active,v.venue,v.can_score from profiles p left join venue_members v on v.player=p.id order by p.name'):manager?await all("select p.id,p.name,p.email,p.active,p.role,v.venue,v.can_score from profiles p join venue_members v on p.id=v.player where v.venue=$1 and role='staff'",me.venue):[]
+ if(player)for(const g of games){delete g.creator;delete g.referee}
+ return {me,settings:admin?settings:{brand:settings.brand},games,bookings,roster,users,
+ venues:await all('select * from venues'+(admin?'':player?' where active':' where id=$1'),...admin||player?[]:[me.venue]),
+ sports:await all('select * from sports'+(admin?'':' where active')),
+ facilities:manager||admin?await all('select f.*,a.opens,a.closes,s.name as sport_name from facilities f join facility_availability a on f.id=a.facility join sports s on s.id=f.sport'+(admin?'':' where f.venue=$1'),...admin?[]:[me.venue]):[],
+ results:await all('select game,a,b from match_results where game=any($1::uuid[])',ids),
+ stats:await all('select * from player_statistics where player=$1',me.id),
+ videos:await all("select * from videos where game=any($1::uuid[])"+(admin||manager?'':" and access='Participants' and exists(select 1 from bookings b where b.game=videos.game and b.player=$2 and b.status='Confirmed')"),ids,...admin||manager?[]:[me.id]),
+ notes:await all('select * from notifications where player=$1 order by created_at desc limit 50',me.id)}
+ }
+ const parse=shape=>z.object(shape).parse(d)
+ const notify=(player,message)=>player&&save('notifications',{player,message})
+ const audit=target=>save('audit_logs',{actor:me.id,action:str.parse(action),target:JSON.stringify(target)})
+ if(action==='profile'){
+ const data=parse({name:str,position:z.string().max(80),sports:z.string().max(300),phone:z.string().max(30),skill:str,city:str,photo:z.string().regex(/^(data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+)?$/).max(400000)})
+ await save('profiles',data,me.id);return {}
+ }
+ if(['venue','sport','settings'].includes(action)){
+ check(admin)
+ const data=action==='settings'?parse({brand:str,commission:money.max(100)}):parse({name:str,active:z.boolean(),...(action==='venue'?{location:str}:{})})
+ const row=await save(action==='settings'?action:action+'s',data,action==='settings'?settings.id:d.id)
+ await audit(row);return {id:row.id}
+ }
+ if(action==='user'){
+ check(admin||manager)
+ const u=await one('select p.id,role from profiles p where id=$1 for update',id.parse(d.id))
+ check(u&&u.id!==me.id)
+ const {role,active,can_score}=parse({role:z.enum(['player','admin','manager','staff']),active:z.boolean(),can_score:z.boolean()})
+ if(manager)check(u.role==='staff'&&role==='staff'&&d.venue===me.venue&&await one('select id from venue_members where player=$1 and venue=$2',u.id,me.venue))
+ await all('delete from venue_members where player=$1',u.id)
+ if(['manager','staff'].includes(role))await save('venue_members',{player:u.id,venue:id.parse(d.venue),can_score})
+ await save('profiles',{role,active},u.id)
+ await all('delete from sessions where player=$1',u.id)
+ await audit({id:u.id,role,active,venue:d.venue,can_score});return {}
+ }
+ if(action==='facility'){
+ const data=parse({venue:id,sport:id,name:str,description:z.string().max(400),capacity:num.min(1),rate:money,active:z.boolean()})
+ const hours=parse({opens:num.max(23),closes:num.max(24)})
+ check(owns(data.venue)&&hours.opens<hours.closes)
+ if(d.id){
+ const old=await one('select * from facilities where id=$1 for update',d.id)
+ check(old?.venue===data.venue&&old.sport===data.sport,'Venue and sport are fixed')
+ check(!await one("select id from matches where facility=$1 and ends>now() and status not in ('Cancelled','Completed') and (capacity>$2 or not $3 or extract(hour from starts at time zone 'Asia/Dubai')<$4 or ends>(date_trunc('day',starts at time zone 'Asia/Dubai') + $5 * interval '1 hour') at time zone 'Asia/Dubai')",d.id,data.capacity,data.active,hours.opens,hours.closes),'Resolve conflicting matches first')
+ }
+ const f=await save('facilities',data,d.id)
+ await save('facility_availability',{facility:f.id,...hours},(await one('select id from facility_availability where facility=$1',f.id))?.id)
+ await audit(f);return {id:f.id}
+ }
+ if(action==='schedule'){
+ const data=parse({facility:id,kind:z.enum(['Match','Block','Private']),format:str,starts:z.coerce.date(),ends:z.coerce.date(),deadline:z.coerce.date(),minimum:num.min(1),capacity:num.min(1),price:money,skill:str,status:z.enum(['Draft','Open'])})
+ const f=await one('select f.*,a.opens,a.closes from facilities f join facility_availability a on a.facility=f.id join venues v on f.venue=v.id join sports s on f.sport=s.id where f.id=$1 and f.active and v.active and s.active for update of f',data.facility)
+ check(f&&owns(f.venue))
+ const {starts,ends,deadline}=data,day=Math.floor((+starts+14400000)/86400000)*86400000-14400000
+ check(starts>Date.now()&&ends>starts&&deadline<=starts&&starts>=day+3600000*f.opens&&ends<=day+3600000*f.closes&&data.minimum<=data.capacity&&data.capacity<=f.capacity,'Check hours, dates and capacity')
+ check(!await one("select id from matches where facility=$1 and starts<$2 and ends>$3 and status!='Cancelled' and id is distinct from $4",f.id,ends,starts,d.id||null),'Slot already reserved')
+ if(d.id){
+ const old=await one("select * from matches where id=$1 and facility=$2 and kind=$3 and status in ('Draft','Open','Confirmed') for update",d.id,f.id,data.kind)
+ check(old)
+ const list=await all("select * from bookings where game=$1 and status='Confirmed'",old.id)
+ check(!list.length||(+old.price===data.price&&data.capacity>=list.length&&data.status==='Open'),'Cannot change price, hide bookings or reduce below attendance')
+ for(const b of list)await notify(b.player,data.format+' schedule updated • '+starts.toLocaleString('en-GB',{timeZone:'Asia/Dubai'}))
+ }
+ const g=await save('matches',{...data,...d.id?{}:{creator:me.id}},d.id)
+ if(!d.id&&g.kind==='Private'){
+ const b=await save('bookings',{game:g.id,customer:g.format})
+ await save('payments',{booking:b.id,amount:g.price,status:'Pending',method:'Manual'})
+ }
+ if(g.kind==='Match'){
+ await all('delete from staff_assignments where game=$1',g.id)
+ if(d.referee){
+ check(await one("select v.id from venue_members v join profiles p on p.id=v.player where venue=$1 and player=$2 and p.role='staff' and p.active",f.venue,d.referee))
+ await save('staff_assignments',{game:g.id,player:d.referee})
+ }
+ }
+ await audit(g);return {id:g.id}
+ }
+
+ // Always lock before counting registrations, including on network PostgreSQL.
+ check(await one('select id from matches where id=$1 for update',id.parse(d.game)))
+ const g=await one(gameQuery+' where m.id=$1',d.game)
+ const owner=owns(g.venue),official=owner||staff&&g.referee===me.id&&g.venue===me.venue
+ const list=await all(bookingQuery+" where b.game=$1 and b.status!='Cancelled' order by b.created_at",g.id)
+ const b=list.find(x=>x.id===d.booking)
+ const active=list.filter(x=>x.status==='Confirmed')
+ const label=g.club+' • '+g.format+' • '+g.starts.toLocaleString('en-GB',{timeZone:'Asia/Dubai'})
+ const commission=amount=>Math.round(amount*settings.commission)/100
+ if(action==='video'){
+ check(owner&&g.status==='Completed')
+ const data=parse({url:z.url({protocol:/^https$/}),thumbnail:z.union([z.literal(''),z.url({protocol:/^https$/})]),provider:str,external_id:str,access:z.enum(['Private','Participants'])})
+ await save('videos',{...data,game:g.id,status:'Ready'},(await one('select id from videos where game=$1',g.id))?.id)
+ await audit(data);return {}
+ }
+ check(!['Cancelled','Completed'].includes(g.status),'Match is closed')
+ if(['join','wait'].includes(action)){
+ check(player&&g.kind==='Match'&&g.available&&['Open','Confirmed'].includes(g.status)&&g.deadline>Date.now(),'Registration closed')
+ const previous=list.find(x=>x.player===me.id)
+ const waiting=action==='wait'
+ check(!previous||!waiting&&previous.status==='Waiting','Already registered')
+ check(waiting?g.count>=g.capacity:g.count<g.capacity,'Availability changed')
+ check(waiting||Number(d.price)===Number(g.price),'Review the updated price')
+ const booking=await save('bookings',{game:g.id,player:me.id,status:waiting?'Waiting':'Confirmed'},previous?.id)
+ if(!waiting){
+ await save('match_players',{booking:booking.id})
+ const payment=await save('payments',{booking:booking.id,amount:g.price,method:'Test',status:'Pending'})
+ const result=await testGateway.authorize(payment,d.fail===true)
+ await save('payments',{status:result,commission:result==='Paid'?commission(g.price):0},payment.id)
+ if(result==='Failed'){await save('bookings',{status:'Cancelled'},booking.id);await audit(payment.id);return {failed:true}}
+ if(g.count+1===g.capacity)await notify(g.creator,'Match full • '+label)
+ }
+ await notify(me.id,(waiting?'Waitlisted':'Booking confirmed • Test payment')+' • '+label)
+ await audit(booking.id);return {id:booking.id}
+ }
+ const cancel=async item=>{
+ await save('bookings',{status:'Cancelled'},item.id)
+ if(item.payment==='Paid'){
+ const status=item.method==='Test'?'Refunded':'Refund pending'
+ await save('refunds',{payment:item.receipt,amount:item.amount,status})
+ await save('payments',{status},item.receipt)
+ }
+ await notify(item.player,'Booking cancelled • '+label)
+ }
+ if(action==='leave'){
+ check(b&&(owner||b.player===me.id&&g.deadline>Date.now())&&!b.checked&&g.status!=='In progress','Cancellation unavailable')
+ await cancel(b)
+ if(b.status==='Confirmed'){
+ if(g.status==='Confirmed'&&active.length<=g.minimum)await save('matches',{status:'Open'},g.id)
+ for(const w of list.filter(x=>x.status==='Waiting'))await notify(w.player,'Spot available • '+label)
+ }
+ }else if(action==='cancel'){
+ check(owner)
+ for(const item of list)await cancel(item)
+ await save('matches',{status:'Cancelled'},g.id)
+ }else if(action==='paid'){
+ check(official&&b?.payment==='Pending')
+ await save('payments',{status:'Paid',commission:commission(b.amount)},b.receipt)
+ }else if(action==='check'){
+ check(official&&b?.status==='Confirmed'&&g.kind==='Match'&&g.status!=='Draft')
+ await all('update match_players set checked=true,side=$1 where booking=$2',z.enum(['A','B']).parse(d.side),b.id)
+ }else if(action==='status'){
+ check(owner&&g.kind==='Match')
+ const next=z.enum(['Open','Draft','Confirmed','In progress']).parse(d.status)
+ check(({Draft:['Open'],Open:['Draft','Confirmed'],Confirmed:['Open','In progress']})[g.status]?.includes(next)&&!(next==='Draft'&&list.length)&&(!['Confirmed','In progress'].includes(next)||g.count>=g.minimum),'Check minimum attendance and current status')
+ await save('matches',{status:next},g.id)
+ }else if(action==='score'){
+ check((owner||official&&me.can_score)&&g.kind==='Match'&&['Confirmed','In progress'].includes(g.status))
+ const score=parse({a:num,b:num})
+ const present=active.filter(x=>x.checked)
+ check(present.length,'Check players in first')
+ const totals={A:0,B:0}
+ for(const x of present){
+ const goals=g.sport==='Football'?num.parse(d.goals?.[x.id]??0):0
+ totals[x.side]+=goals
+ await all('update match_players set goals=$1 where booking=$2',goals,x.id)
+ const delta=(score.a-score.b)*(x.side==='A'?1:-1)
+ await save('player_statistics',{game:g.id,player:x.player,goals,outcome:delta===0?'Draw':delta>0?'Win':'Loss'})
+ await notify(x.player,'Result published • '+score.a+' – '+score.b+' • '+label)
+ }
+ check(totals.A<=score.a&&totals.B<=score.b,'Goals exceed team score')
+ await save('match_results',{game:g.id,...score,scorer:me.id})
+ await save('matches',{status:'Completed'},g.id)
+ }else check(false)
+ await audit({game:g.id,booking:b?.id,status:d.status,side:d.side});return {}
+}
+const testGateway={async authorize(payment,fail){return fail?'Failed':'Paid'}}
+
