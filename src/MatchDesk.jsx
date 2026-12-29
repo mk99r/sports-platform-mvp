@@ -76,6 +76,65 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                 : "B wins"}
           </h2>
         )}
+        {result && g.fixture && (
+          <section>
+            <h3>Ranking review</h3>
+            {result.ranking_verified_at ? (
+              <>
+                <p>Verified · {day(result.ranking_verified_at)}</p>
+                {me.role === "admin" && (
+                  <button
+                    onClick={() => {
+                      const reason = prompt(
+                        "Reason for withdrawing ranking credit",
+                      );
+                      if (reason?.trim())
+                        change(
+                          "ranking.withdraw",
+                          { version: result.updated_at, reason },
+                          "Ranking credit withdrawn",
+                        );
+                    }}
+                  >
+                    Withdraw ranking credit
+                  </button>
+                )}
+              </>
+            ) : result.submitted_by_me ? (
+              <p>
+                Waiting for a different authorized official to verify your
+                result.
+              </p>
+            ) : Date.parse(g.ends) > Date.now() ? (
+              <p>
+                Eligible for review after {day(g.ends)} at {time(g.ends)} GST.
+              </p>
+            ) : owner || me.can_score ? (
+              <button
+                onClick={() =>
+                  confirm(
+                    "Verify the final score and checked-in roster for rankings?",
+                  ) &&
+                  change(
+                    "ranking.verify",
+                    { version: result.updated_at },
+                    "Verified for rankings",
+                  )
+                }
+              >
+                Verify for rankings
+              </button>
+            ) : (
+              <p>Awaiting independent verification.</p>
+            )}
+            {correcting && result.ranking_verified_at && (
+              <p>
+                A correction removes ranking credit until the revised result is
+                verified again.
+              </p>
+            )}
+          </section>
+        )}
         {video?.url === "/sample.webm" ? (
           <video
             aria-label="Silent replay demonstration"

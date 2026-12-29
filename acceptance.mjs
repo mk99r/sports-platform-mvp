@@ -585,6 +585,11 @@ const correction = {
   version: (await a("state")).results.find((r) => r.game === finalGame)
     .updated_at,
 };
+await m("ranking.verify", correction, true);
+await a("ranking.verify", correction, true);
+await home("ranking.verify", correction, true);
+assert.equal((await home("state")).rankings.progress.played, 0);
+assert.equal((await home("state")).rankings.pending.length, 1);
 await m("correct", correction, true);
 await a("correct", correction);
 await a("correct", correction, true);

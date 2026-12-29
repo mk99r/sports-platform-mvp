@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { date, day, time } from "./domain";
 import { Field, Form } from "./ui";
+import { RankingLink } from "./Rankings";
 import { Challenges } from "./Challenges";
 import { ProfileTeams } from "./ProfileTeams";
 import { SportSwitcher } from "./SportSwitcher";
@@ -315,6 +316,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
         >
           Competitions <ChevronRight />
         </button>
+        <RankingLink db={db} go={go} run={run} />
         <Record stats={stats} sport={me.identity.name} />
         <div className="bookedGames">
           <h2>Booked matches</h2>

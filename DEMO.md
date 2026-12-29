@@ -75,3 +75,11 @@ As admin, open Competitions. Choose a sport and format, a competition name, a se
 Approve 2–32 entrants and start the season. Registration locks. Draws follow application order. For a league each entrant plays every other entrant once. For a tournament the highest seeds receive any first-round byes. Admin assigns a venue, Dubai time, duration and price per fixture. A manager confirms the facility in Schedule. If rejected, expired or cancelled, assign the fixture again from Competitions.
 
 For club fixtures nominate players in the season fixture. Singles and doubles entrants are nominated automatically. Each participant checks out individually. Officials confirm, check in and score the existing match. View the updated league standings or bracket in Competitions. An admin verifies the round before generating the next knockout round or finalizing the season. A final standing shared on every tie-break stays shared.
+
+## Rankings and achievements
+
+Choose Rankings & achievements from Profile, Discover or Competitions. The active identity determines the sport. Each format has a rolling 90-day board and separate season boards. Players, clubs and doubles pairs qualify after five verified matches in the chosen format and period. A short season can therefore have final standings without ranked players. Singles have no team board.
+
+After a competition game ends, a different authorized official can open the match through Matches or Assignments and choose Verify for rankings. The scorer cannot verify the same score. The ranking review queue lists eligible fixtures. Profile XP and the season table still follow the existing published score workflow. Casual games, team friendlies, pending results and unchecked players do not earn competition credit.
+
+Check the counted fixture list and open an earned achievement to see its evidence. Competition level 1 starts with the first verified match. Each additional level takes five wins worth of competition points. Lifetime awards and levels are specific to this sport across formats. Switch identities to see an independent record.

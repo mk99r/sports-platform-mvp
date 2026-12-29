@@ -282,6 +282,15 @@ export function Operations({ db, sign, run, busy, toast }) {
         {history(tx.slice(0, 4))}
       </>
     );
+  const review = games.filter(
+    (g) =>
+      g.fixture &&
+      g.status === "Completed" &&
+      results.some(
+        (r) => r.game === g.id && !r.ranking_verified_at && !r.submitted_by_me,
+      ) &&
+      Date.parse(g.ends) <= Date.now(),
+  );
   if (view === "Assignments" || view === "Matches")
     body = (
       <>
@@ -297,6 +306,12 @@ export function Operations({ db, sign, run, busy, toast }) {
             </div>
             {controls}
           </>
+        )}
+        {!!review.length && (owner || me.can_score) && (
+          <details>
+            <summary>Ranking reviews ({review.length})</summary>
+            {rows(review)}
+          </details>
         )}
         {rows(games.filter(matchFilter))}
       </>

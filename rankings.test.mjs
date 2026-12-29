@@ -1,0 +1,257 @@
+import assert from "node:assert/strict";
+import { operate } from "./engine.mjs";
+import { rankings, projectRankings } from "./rankings.mjs";
+process.env.DATA_DIR = "memory://";
+process.env.DATABASE_URL = "";
+process.env.NODE_ENV = "test";
+const { transaction, closeDatabase } = await import("./db.mjs");
+try {
+  const { admin, manager, players, clubs, games, season } = await transaction(
+    async ({ save, one, all }) => {
+      const admin = await one(
+        "select id,role from profiles where role='admin'",
+      );
+      const manager = await one(
+        "select p.id,p.role,v.venue from profiles p join venue_members v on v.player=p.id where role='manager'",
+      );
+      const players = await all(
+        "select i.* from sport_identities i join sports s on s.id=i.sport where s.name='Football' limit 4",
+      );
+      const sport = players[0].sport;
+      const facility = (
+        await one("select id from facilities where sport=$1", sport)
+      ).id;
+      const competition = await save("competitions", {
+        name: "Cup",
+        sport,
+        kind: "League",
+        side_size: 5,
+      });
+      const season = await save("seasons", {
+        competition: competition.id,
+        name: "Test",
+        first_day: "2020-01-01",
+        last_day: "2040-12-31",
+        status: "Active",
+        rules: JSON.stringify({ win: 3, draw: 1, ties: true }),
+      });
+      const clubs = [],
+        entries = [],
+        members = [],
+        games = [];
+      for (const name of ["A", "B"]) {
+        const team = await save("clubs", { sport, name: "Team " + name });
+        clubs.push(team);
+        entries.push(
+          await save("season_entries", {
+            season: season.id,
+            club: team.id,
+            name: team.name,
+            applicant: players[entries.length * 2].id,
+            status: "Approved",
+          }),
+        );
+      }
+      for (const [n, p] of players.entries())
+        members.push(
+          await save("club_members", {
+            player: p.player,
+            identity_id: p.id,
+            club: clubs[n >> 1].id,
+            role: n % 2 ? "Member" : "Captain",
+          }),
+        );
+      for (let k = 1; k <= 6; k++) {
+        const f = await save("season_fixtures", {
+          season: season.id,
+          round_no: k,
+          slot: 1,
+          home: entries[0].id,
+          away: entries[1].id,
+        });
+        const starts = new Date(Date.now() - (k === 6 ? 91 : k) * 86400000),
+          ends = new Date(+starts + 3600000);
+        const c = await save("challenges", {
+          sport,
+          venue: manager.venue,
+          host: clubs[0].id,
+          guest: clubs[1].id,
+          host_name: "Team A",
+          guest_name: "Team B",
+          proposer: players[0].id,
+          fixture: f.id,
+          side_size: 5,
+          price: 0,
+          starts,
+          ends,
+          status: "Scheduled",
+        });
+        const game = await save("matches", {
+          facility,
+          kind: "Match",
+          status: "Confirmed",
+          challenge: c.id,
+          format: "Test",
+          starts,
+          ends,
+          minimum: 10,
+          capacity: 10,
+          deadline: starts,
+        });
+        games.push(game.id);
+        for (const [n, p] of players.entries()) {
+          const side = n < 2 ? "A" : "B";
+          const booking = await save("bookings", {
+            game: game.id,
+            player: p.player,
+            identity_id: p.id,
+            participation: "identity",
+          });
+          await save("match_players", {
+            booking: booking.id,
+            side,
+            checked: n !== 3,
+          });
+          await save("challenge_lineup", {
+            game: game.id,
+            side,
+            member: members[n].id,
+            booking: booking.id,
+            identity_id: p.id,
+            name: "Player " + n,
+          });
+        }
+      }
+      return { admin, manager, players, clubs, games, season };
+    },
+  );
+  const act = (actor, action, data) =>
+    transaction((q) => operate(q, actor, action, data, assert, {}));
+  const get = () => transaction((q) => rankings(q, players[0], [clubs[0]]));
+  const version = (game) =>
+    transaction(
+      async (q) =>
+        (
+          await q.one(
+            "select updated_at from match_results where game=$1",
+            game,
+          )
+        ).updated_at,
+    );
+  for (const game of games) {
+    await act(manager, "score", { game, a: 2, b: 1 });
+    const request = { game, version: await version(game) };
+    await assert.rejects(act(manager, "ranking.verify", request));
+    await act(admin, "ranking.verify", request);
+    await assert.rejects(act(admin, "ranking.verify", request));
+  }
+  const data = await get();
+  const board = data.boards.find((b) => b.size === 5 && !b.season);
+  assert.equal(data.progress.played, 6);
+  assert.equal(data.progress.level, 2);
+  assert.equal(data.progress.remaining, 12);
+  assert.deepEqual(
+    board.players.ranked.map((r) => r.rank),
+    [1, 1, 3],
+  );
+  assert.deepEqual(
+    board.teams.ranked.map((r) => r.played),
+    [5, 5],
+  );
+  assert.equal(
+    data.boards.find((b) => b.season === season.id).teams.ranked[0].played,
+    6,
+  );
+  assert.equal(data.boards.find((b) => b.size === 7).players.ranked.length, 0);
+  assert.equal(data.progress.best, 6);
+  assert.equal(data.progress.awards[3].proof.game, games[3]);
+  assert.equal(
+    (await transaction((q) => rankings(q, players[3], []))).progress.played,
+    0,
+  );
+  const game = games[0];
+  await act(admin, "correct", {
+    game,
+    version: await version(game),
+    a: 0,
+    b: 2,
+    reason: "Test correction",
+  });
+  assert.equal(
+    (await get()).boards.find((b) => b.size === 5 && !b.season).players.ranked
+      .length,
+    0,
+  );
+  await act(manager, "ranking.verify", { game, version: await version(game) });
+  assert.equal(
+    (await get()).boards.find((b) => b.size === 5 && !b.season).players
+      .ranked[0].points,
+    12,
+  );
+  await act(admin, "ranking.withdraw", {
+    game,
+    version: await version(game),
+    reason: "Further review",
+  });
+  assert.equal((await get()).progress.played, 5);
+  await act(admin, "ranking.withdraw", {
+    game: games[1],
+    version: await version(games[1]),
+    reason: "Retest threshold",
+  });
+  const reduced = await get();
+  assert.equal(reduced.progress.level, 1);
+  assert.equal(reduced.progress.awards[2].proof, undefined);
+  const empty = projectRankings(
+    [{ sport: "other", identity: players[0].id }],
+    { id: "active", side_sizes: [1] },
+    players[0].id,
+    [],
+    Date.now(),
+  );
+  assert.equal(empty.progress.played, 0);
+  const now = Date.now();
+  const pairs = [];
+  for (let n = 1; n <= 5; n++)
+    for (let side of ["A", "B"])
+      for (let k = 0; k < 2; k++) {
+        const identity = side + k;
+        pairs.push({
+          sport: "badminton",
+          size: 2,
+          season: "spring",
+          game: String(n),
+          starts: now - n * 86400000,
+          ends: now - n * 86400000 + 3600000,
+          active: true,
+          verified: true,
+          name: identity,
+          team: side,
+          identity,
+          applicant: side + (n % 2),
+          partner: side + (1 - (n % 2)),
+          side,
+          a: 2,
+          b: 1,
+          rules: { win: 1 },
+          final: n === 1,
+        });
+      }
+  const doubles = projectRankings(
+    pairs,
+    { id: "badminton", side_sizes: [1, 2] },
+    "A1",
+    [],
+    now,
+  );
+  assert.equal(doubles.boards[1].teams.ranked.length, 2);
+  assert.equal(doubles.boards[1].teams.ranked[0].played, 5);
+  assert.equal(doubles.boards[1].teams.ranked[0].mine, true);
+  assert.equal(doubles.boards[1].players.ranked.length, 4);
+  assert.equal(doubles.progress.awards[5].proof.game, "1");
+  console.log(
+    "PASS ranking verification, team deduplication, ties, check-in, rolling window, season scope, correction and withdrawal",
+  );
+} finally {
+  await closeDatabase();
+}

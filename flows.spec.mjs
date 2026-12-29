@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+test("verified leaderboard calculations and evidence", () => {
+  execFileSync(process.execPath, ["rankings.test.mjs"], { stdio: "inherit" });
+});
 test("API isolation and final spot", () => {
   execFileSync(process.execPath, ["acceptance.mjs"], {
     env: { ...process.env, PORT: "4188" },
@@ -719,6 +722,24 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await player.screenshot({ path: "test-results/league.png" });
+  await click(player, "Rankings & achievements");
+  await expect(player.locator(".rankHub")).toContainText(
+    "Awaiting verification (1)",
+  );
+  await expect(player.locator(".rankAward.earned")).toHaveCount(0);
+  await player.getByLabel("Ranking period").selectOption(season);
+  await expect(player.getByText("Your qualification · 0 / 5")).toBeVisible();
+  await expect(player.getByText("Unlock competition level 1")).toBeVisible();
+  await player.getByLabel("Ranking format").selectOption("2");
+  await click(player, "Pairs");
+  await expect(player.locator(".rankPanel").first()).toContainText("Pairs");
+  await player.getByLabel("Ranking format").selectOption("1");
+  expect(
+    await player.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await player.screenshot({ path: "test-results/rankings.png" });
   await player.close();
   await peer.close();
 });

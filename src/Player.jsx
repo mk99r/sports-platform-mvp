@@ -12,6 +12,7 @@ import { TeamInbox } from "./TeamTools";
 import { Home } from "./Home";
 import { Venues } from "./Hub";
 import { Logo, Empty } from "./ui";
+import { Rankings } from "./Rankings";
 import { Competitions } from "./Competitions";
 import { Profile } from "./Profile";
 import { Play, GameRow } from "./Play";
@@ -29,6 +30,7 @@ const screens = [
   "Notifications",
   "Details",
   "Competitions",
+  "Rankings",
 ];
 function route() {
   const [view, id] = location.hash.slice(1).split("/");
@@ -189,6 +191,18 @@ export function Player({
               <h1>{view === "Play" ? "Discover" : view}</h1>
             )}
             {view === "Competitions" && <Competitions {...props} />}
+            {view === "Rankings" && <Rankings {...props} refresh={refresh} />}
+            {["Play", "Competitions"].includes(view) && (
+              <button
+                className="competitionLink"
+                onClick={() => {
+                  go("Rankings");
+                  run("state");
+                }}
+              >
+                Rankings & achievements
+              </button>
+            )}
             {["Play", "Notifications"].includes(view) && (
               <button
                 className="competitionLink"

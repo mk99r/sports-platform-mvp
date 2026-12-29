@@ -10,6 +10,7 @@ import {
   validateResult,
 } from "./competitions.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
+import { rankings } from "./rankings.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
 const str = z.string().trim().min(1).max(160),
@@ -184,6 +185,9 @@ export async function operate(
       games,
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
+      rankings: identity
+        ? await rankings({ one, all }, identity, me.teams)
+        : null,
       bookings,
       roster,
       users,
@@ -206,8 +210,9 @@ export async function operate(
             )
           : [],
       results: await all(
-        "select game,a,b,decider,explanation,updated_at from match_results where game=any($1::uuid[])",
+        "select game,a,b,decider,explanation,updated_at,ranking_verified_at,scorer=$2 as submitted_by_me from match_results where game=any($1::uuid[])",
         ids,
+        me.id,
       ),
       stats,
       videos: await all(
@@ -692,6 +697,68 @@ export async function operate(
     });
     return {};
   }
+  if (action === "ranking.verify" || action === "ranking.withdraw") {
+    const verify = action === "ranking.verify";
+    check(
+      g.fixture &&
+        g.status === "Completed" &&
+        (verify ? owner || (official && me.can_score) : admin),
+      "Only authorized officials can review competition results.",
+    );
+    const row = await one(
+      "select * from match_results where game=$1 for update",
+      g.id,
+    );
+    check(
+      row && d.version && +new Date(d.version) === +row.updated_at,
+      "Result changed. Reload before reviewing.",
+    );
+    check(
+      verify ? !row.ranking_verified_at : row.ranking_verified_at,
+      "This result was already reviewed.",
+    );
+    if (verify) {
+      check(
+        row.scorer &&
+          row.scorer !== me.id &&
+          !active.some((x) => x.player === me.id),
+        "An independent official must verify the result.",
+      );
+      check(
+        +g.ends <= Date.now(),
+        "Wait until the scheduled end before verifying.",
+      );
+      check(
+        ["A", "B"].every((side) =>
+          active.some((x) => x.checked && x.side === side && x.identity_id),
+        ),
+        "Both sides require checked-in participants.",
+      );
+    }
+    await save(
+      "match_results",
+      {
+        ranking_verified_at: verify ? new Date() : null,
+        ranking_verified_by: verify ? me.id : null,
+      },
+      row.id,
+    );
+    await audit({
+      game: g.id,
+      previous: row.ranking_verified_by,
+      reason: verify ? null : str.parse(d.reason),
+    });
+    for (const x of active.filter((x) => x.checked))
+      await save("notifications", {
+        player: x.player,
+        identity_id: x.identity_id,
+        message:
+          (verify ? "Verified for rankings" : "Ranking credit withdrawn") +
+          " · " +
+          label,
+      });
+    return {};
+  }
   let revision;
   if (action === "correct") {
     check(admin && g.fixture && g.status === "Completed");
@@ -1002,7 +1069,15 @@ export async function operate(
       await cancel(item);
     await save(
       "match_results",
-      { game: g.id, decider: null, explanation: null, ...score, scorer: me.id },
+      {
+        game: g.id,
+        decider: null,
+        explanation: null,
+        ...score,
+        scorer: me.id,
+        ranking_verified_by: null,
+        ranking_verified_at: null,
+      },
       revision?.id,
     );
     await save("matches", { status: "Completed" }, g.id);

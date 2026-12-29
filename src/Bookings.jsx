@@ -197,6 +197,13 @@ export function Detail({ db, g, go, back, run, busy }) {
               .map((x) => x.name)
               .join(" · ") || "No players registered yet"}
           </p>
+          {result && g.fixture && (
+            <p>
+              {result.ranking_verified_at
+                ? "Verified for rankings"
+                : "Awaiting ranking verification"}
+            </p>
+          )}
           {result && (
             <h2>
               Recorded score · A {result.a} – {result.b} B
