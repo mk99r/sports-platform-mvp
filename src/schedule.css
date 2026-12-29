@@ -235,10 +235,9 @@
 }
 @media (min-width: 650px) {
   .athlete .matchStrip {
-    grid-template-columns: 85px minmax(0, 2fr) minmax(0, 1fr) minmax(
-        90px,
-        1fr
-      ) 20px;
+    grid-template-columns:
+      85px minmax(0, 2fr) minmax(0, 1fr) minmax(90px, 1fr)
+      20px;
     padding: 11px 17px;
     gap: 20px;
   }
@@ -302,5 +301,27 @@
   }
   .athlete .feedTitle small {
     font-size: 11px;
+  }
+}
+.athlete .matchFeed .sportStrip {
+  gap: 5px;
+}
+.athlete .matchFeed .sportStrip button {
+  flex: 1 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: clamp(10px, 2.85vw, 14px);
+  padding-inline: 3px;
+  letter-spacing: -0.03em;
+}
+.athlete .matchFeed .sportStrip button:nth-child(5) svg {
+  color: #c7ee63;
+}
+@media (max-width: 360px) {
+  .athlete .matchFeed .sportStrip {
+    gap: 3px;
+  }
+  .athlete .matchFeed .sportStrip button {
+    padding-inline: 1px;
   }
 }

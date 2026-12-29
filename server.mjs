@@ -110,7 +110,7 @@ app.post("/api", async (req, res) => {
         return {};
       }
       const me = await one(
-        `select p.id,p.name,p.email,p.phone,p.city,p.position,p.skill,p.photo,p.sports,p.role,v.venue,v.can_score from profiles p join sessions s on p.id=s.player left join venue_members v on v.player=p.id where p.active and s.token=$1 and s.purpose='login' and expires>now()`,
+        `select p.id,p.name,p.email,p.phone,p.city,p.position,p.photo,p.sports,p.role,v.venue,v.can_score from profiles p join sessions s on p.id=s.player left join venue_members v on v.player=p.id where p.active and s.token=$1 and s.purpose='login' and expires>now()`,
         token,
       );
       if (!me) {
@@ -123,15 +123,13 @@ app.post("/api", async (req, res) => {
   } catch (e) {
     if (!e.safe && !e.issues)
       console.error(e.code || e.name, e.stack?.split("\n")[1]);
-    res
-      .status(400)
-      .json({
-        error: e.safe
-          ? e.message
-          : e.code === "23505"
-            ? "Already registered or duplicate entry"
-            : e.issues?.[0]?.message || "Check your entries and try again",
-      });
+    res.status(400).json({
+      error: e.safe
+        ? e.message
+        : e.code === "23505"
+          ? "Already registered or duplicate entry"
+          : e.issues?.[0]?.message || "Check your entries and try again",
+    });
   }
 });
 const listener = app.listen(port, local ? "127.0.0.1" : "0.0.0.0", () =>

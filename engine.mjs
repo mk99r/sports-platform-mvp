@@ -1,3 +1,4 @@
+import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
 const str = z.string().trim().min(1).max(160),
   id = z.uuid(),
@@ -57,7 +58,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
       : [];
     const users = admin
       ? await all(
-          "select p.id,p.name,p.email,p.phone,p.city,p.skill,p.position,p.sports,p.role,p.active,v.venue,v.can_score from profiles p left join venue_members v on v.player=p.id order by p.name",
+          "select p.id,p.name,p.email,p.phone,p.city,p.position,p.sports,p.role,p.active,v.venue,v.can_score from profiles p left join venue_members v on v.player=p.id order by p.name",
         )
       : manager
         ? await all(
@@ -65,6 +66,29 @@ export async function operate({ one, all, save }, me, action, d, check) {
             me.venue,
           )
         : [];
+    const stats = await all(
+      earnedStats + " where ps.player=$1 order by m.starts desc",
+      me.id,
+    );
+    if (player)
+      me.progress = progression(
+        stats.length,
+        stats.filter((s) => s.outcome === "Win").length,
+        stats.filter((s) => s.outcome === "Draw").length,
+      );
+    if (admin) {
+      const totals = await all(
+        `select player,count(*)::int played,count(*) filter(where outcome='Win')::int wins,count(*) filter(where outcome='Draw')::int draws from (${earnedStats}) t group by player`,
+      );
+      const tiers = new Map(
+        totals.map((t) => [
+          t.player,
+          progression(t.played, t.wins, t.draws).tier,
+        ]),
+      );
+      for (const u of users)
+        if (u.role === "player") u.tier = tiers.get(u.id) ?? "Rookie";
+    }
     if (player)
       for (const g of games) {
         delete g.creator;
@@ -97,10 +121,7 @@ export async function operate({ one, all, save }, me, action, d, check) {
         "select game,a,b from match_results where game=any($1::uuid[])",
         ids,
       ),
-      stats: await all(
-        "select * from player_statistics where player=$1",
-        me.id,
-      ),
+      stats,
       videos: await all(
         "select * from videos where game=any($1::uuid[])" +
           (admin || manager
@@ -125,12 +146,16 @@ export async function operate({ one, all, save }, me, action, d, check) {
       target: JSON.stringify(target),
     });
   if (action === "profile") {
+    check(
+      !["skill", "tier", "progress", "points"].some((k) => Object.hasOwn(d, k)),
+      "Your tier is calculated from match results.",
+    );
     const data = parse({
       name: str,
       position: z.string().max(80),
       sports: z.string().max(300),
       phone: z.string().max(30),
-      skill: str,
+
       city: str,
       photo: z
         .string()

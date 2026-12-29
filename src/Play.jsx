@@ -59,8 +59,13 @@ export function GameRow({ g, open, label }) {
 }
 export function Play({ db, filters, F, open }) {
   const { games, sports, venues, bookings } = db;
+  const selectedSport =
+    filters.sport ||
+    sports.find((s) => s.name === "Football")?.name ||
+    sports[0]?.name;
   const future = games.filter(
     (g) =>
+      g.sport === selectedSport &&
       g.available &&
       !["Cancelled", "Completed"].includes(g.status) &&
       Date.parse(g.ends) > Date.now(),
@@ -95,15 +100,17 @@ export function Play({ db, filters, F, open }) {
   return (
     <>
       <div className="choices">
-        {["", ...sports.map((s) => s.name)].map((s) => (
-          <button
-            key={s}
-            aria-pressed={(filters.sport || "") === s}
-            onClick={() => update("sport", s)}
-          >
-            {s || "All sports"}
-          </button>
-        ))}
+        {sports
+          .map((s) => s.name)
+          .map((s) => (
+            <button
+              key={s}
+              aria-pressed={selectedSport === s}
+              onClick={() => update("sport", s)}
+            >
+              {s}
+            </button>
+          ))}
       </div>
       <div className="dates">
         {dates.map((t, i) => (
@@ -139,7 +146,7 @@ export function Play({ db, filters, F, open }) {
         <h2>
           {visible.length} {visible.length === 1 ? "game" : "games"}
         </h2>
-        <button className="link" onClick={() => F({})}>
+        <button className="link" onClick={() => F({ sport: selectedSport })}>
           Clear filters
         </button>
       </div>

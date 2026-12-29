@@ -29,6 +29,12 @@ export function SportIcon({ name }) {
         <path d="M14 26 7 7q3-6 7-2 3-5 6 0 4-5 7 0 5-4 6 2l-7 19ZM14 26a6 6 0 1 0 12 0M14 5l4 20M26 5l-4 20M12 20h16" />
       </g>
     ),
+    Tennis: (
+      <>
+        <circle cx="20" cy="20" r="17" />
+        <path d="M4 14Q22 20 26 4M14 36Q18 20 36 26" />
+      </>
+    ),
     Skating: (
       <path d="M6 4h13v11l13 5q5 2 4 7H5zM8 33h1m9 0h1m9 0h1" strokeWidth="4" />
     ),
@@ -87,7 +93,7 @@ export function Welcome({ settings, onStart, onSignIn }) {
         </h1>
         <p>{subtitle}</p>
         <div className="sportStrip">
-          {["Football", "Cricket", "Basketball", "Badminton", "Skating"].map(
+          {["Football", "Cricket", "Basketball", "Badminton", "Tennis"].map(
             (name) => (
               <span key={name}>
                 <SportIcon name={name} />

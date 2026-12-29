@@ -293,11 +293,9 @@ export function Home({ db, open, selection, setSelection }) {
     (a, b) => Number(b.name === "Football") - Number(a.name === "Football"),
   );
   const sport =
-    selection.sport === ""
-      ? ""
-      : sports.find((s) => s.name === selection.sport)?.name ||
-        sports[0]?.name ||
-        "";
+    sports.find((s) => s.name === selection.sport)?.name ||
+    sports[0]?.name ||
+    "";
   const selected = days.some((t) => date(t) === selection.date)
     ? selection.date
     : "";
@@ -350,14 +348,14 @@ export function Home({ db, open, selection, setSelection }) {
         update={(filters) => set({ filters })}
       />
       <div className="sportStrip" role="group" aria-label="Choose sport">
-        {[...sports, { id: "all", name: "" }].map((s) => (
+        {sports.map((s) => (
           <button
             key={s.id}
             aria-pressed={sport === s.name}
             onClick={() => set({ sport: s.name })}
           >
             <SportIcon name={s.name} />
-            {s.name || "All sports"}
+            {s.name}
           </button>
         ))}
       </div>
@@ -398,8 +396,8 @@ export function Home({ db, open, selection, setSelection }) {
         <Empty>
           No matches for this selection.
           <br />
-          <button className="link" onClick={() => setSelection({ sport: "" })}>
-            Show all sports and dates
+          <button className="link" onClick={() => setSelection({ sport })}>
+            Clear filters and dates
           </button>
         </Empty>
       )}

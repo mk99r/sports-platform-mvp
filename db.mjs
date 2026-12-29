@@ -162,3 +162,70 @@ if (
 }
 
 export const closeDatabase = () => (local ? db.close() : db.end());
+if (local) {
+  await db.exec(
+    "create table if not exists schema_migrations (version text primary key, applied_at timestamptz default now())",
+  );
+  await db.transaction(async (c) => {
+    const { one, save } = queries(c);
+    if (
+      await one(
+        "select version from schema_migrations where version='002_racket_sports'",
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/002_racket_sports.sql", "utf8"),
+    );
+    // Sample courts and doubles sessions are only for the seeded local venue.
+    const demo = await one(
+      "select v.id as venue,p.id as creator from venues v join venue_members vm on vm.venue=v.id join profiles p on p.id=vm.player where v.name='Kick Sports' and p.email='manager@playra.test' and p.role='manager'",
+    );
+    if (demo)
+      for (const [i, name] of ["Badminton", "Tennis"].entries()) {
+        const sport = (await one("select id from sports where name=$1", name))
+          .id;
+        if (
+          await one(
+            "select id from facilities where venue=$1 and (sport=$2 or name=$3)",
+            demo.venue,
+            sport,
+            name + " Court 01",
+          )
+        )
+          continue;
+        const { id: facility } = await save("facilities", {
+          venue: demo.venue,
+          sport,
+          name: name + " Court 01",
+          description: "Demo court",
+          capacity: 4,
+          rate: 120,
+          active: true,
+        });
+        await save("facility_availability", { facility, opens: 6, closes: 24 });
+        for (const offset of [1, 4]) {
+          const starts = new Date(Date.now() + 14400000);
+          starts.setUTCDate(starts.getUTCDate() + offset);
+          starts.setUTCHours(14 + i, 0, 0, 0);
+          await save("matches", {
+            facility,
+            creator: demo.creator,
+            kind: "Match",
+            format: "2v2",
+            starts,
+            ends: new Date(+starts + 3600000),
+            deadline: new Date(+starts - 1800000),
+            minimum: 4,
+            capacity: 4,
+            price: 30,
+            skill: "All levels",
+            status: "Open",
+          });
+        }
+      }
+    await one(
+      "insert into schema_migrations(version) values ('002_racket_sports') returning version",
+    );
+  });
+}

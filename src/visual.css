@@ -729,3 +729,33 @@ body:has(.welcome) {
   font-size: clamp(36px, 5vw, 78px);
   line-height: 1;
 }
+.athlete .tierPanel {
+  margin-top: 14px;
+  padding: 16px;
+  background: linear-gradient(115deg, #0d2539, #0a1427);
+}
+.tierTitle,
+.tierCaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tierTitle svg,
+.tierTitle b {
+  color: var(--lime);
+  font-size: 19px;
+}
+.tierTitle strong,
+.tierCaption small:last-child {
+  margin-inline-start: auto;
+}
+.athlete .tierPanel progress {
+  margin: 13px 0 7px;
+  accent-color: var(--lime);
+}
+.tierPanel summary {
+  cursor: pointer;
+  padding-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}

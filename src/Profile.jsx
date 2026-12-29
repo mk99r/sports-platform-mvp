@@ -1,6 +1,44 @@
 import React, { useState } from "react";
-import { levels, sum, day } from "./domain";
+import { Award } from "lucide-react";
+import { sum, day } from "./domain";
 import { Field, Form, Metrics, Empty } from "./ui";
+function Tier({ progress }) {
+  const { tier, points, minimum, next, awards } = progress;
+  return (
+    <section className="tierPanel">
+      <div className="tierTitle">
+        <Award />
+        <b>{tier}</b>
+        <strong>{points} XP</strong>
+      </div>
+      {next ? (
+        <>
+          <progress
+            aria-label={"Progress to " + next.tier}
+            value={points - minimum}
+            max={next.points - minimum}
+          />
+          <div className="tierCaption">
+            <small>
+              {next.points - points} XP to {next.tier}
+            </small>
+            <small>{next.points} XP</small>
+          </div>
+        </>
+      ) : (
+        <p>Top tier reached</p>
+      )}
+      <details>
+        <summary>How to earn XP</summary>
+        <p>
+          Earn {awards.played} XP when you check in and an official records the
+          final result. A win adds {awards.win} XP and a draw adds {awards.draw}{" "}
+          XP. Bookings alone do not count.
+        </p>
+      </details>
+    </section>
+  );
+}
 export function Profile({ db, run, M, setup }) {
   const [photo, H] = useState("");
   const { me, stats, games } = db;
@@ -32,19 +70,18 @@ export function Profile({ db, run, M, setup }) {
           <p>{[me.position, me.city].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
+      {me.progress && <Tier progress={me.progress} />}
       <div className="profileColumns">
         <div>
           {heading("Your record")}
           {metrics}
-          <small>Recorded results · All sports</small>
+          <small>Recorded results across sports</small>
         </div>
         <div>
           {heading("Playing preferences")}
           <section className="preferences">
             <small>Self-reported</small>
-            <p>
-              {[me.sports, me.position, me.skill].filter(Boolean).join(" · ")}
-            </p>
+            <p>{[me.sports, me.position].filter(Boolean).join(" · ")}</p>
           </section>
         </div>
       </div>
@@ -78,20 +115,17 @@ export function Profile({ db, run, M, setup }) {
                 }}
               />
             </label>
-            {["name", "phone", "city", "sports", "position", "skill"].map(
-              (k) => (
-                <Field
-                  key={k}
-                  name={k}
-                  label={
-                    k === "sports" ? "Preferred sports (comma separated)" : k
-                  }
-                  optional={["sports", "phone", "position"].includes(k)}
-                  value={me[k]}
-                  items={k === "skill" ? levels : null}
-                />
-              ),
-            )}
+            {["name", "phone", "city", "sports", "position"].map((k) => (
+              <Field
+                key={k}
+                name={k}
+                label={
+                  k === "sports" ? "Preferred sports (comma separated)" : k
+                }
+                optional={["sports", "phone", "position"].includes(k)}
+                value={me[k]}
+              />
+            ))}
           </Form>
         </section>
       </details>

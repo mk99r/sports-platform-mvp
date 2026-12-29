@@ -452,7 +452,7 @@ export function Operations({ db, sign, run, busy, toast }) {
               edit.email,
               edit.phone,
               edit.city,
-              edit.skill,
+              edit.tier,
               edit.sports,
               edit.position,
             ]

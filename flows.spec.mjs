@@ -353,3 +353,26 @@ test("two weeks of real schedule data, sport, date and toolbar filters", async (
   await click("Back");
   await expect(page.locator(".dayGroup").first()).toBeVisible();
 });
+test("five sports and read-only player tier", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Sign In");
+  await click("player");
+  await expect(page.locator(".sportStrip button")).toHaveText([
+    "Football",
+    "Cricket",
+    "Basketball",
+    "Badminton",
+    "Tennis",
+  ]);
+  for (const sport of ["Badminton", "Tennis"]) {
+    await click(sport);
+    await expect(page.locator(".matchStrip").first()).toContainText(sport);
+  }
+  await click("Profile");
+  await expect(page.locator(".tierTitle")).toContainText("Rookie");
+  await page.locator(".editProfile summary").click();
+  await expect(page.locator("[name=skill],[name=tier]")).toHaveCount(0);
+});

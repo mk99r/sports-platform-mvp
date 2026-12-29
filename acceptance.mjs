@@ -35,6 +35,23 @@ for (const [c, name] of [
 ]) {
   const email = name + key + "@example.com";
   await c("register", { name, email, password });
+  assert.equal((await c("state")).me.progress.tier, "Rookie");
+  await c(
+    "profile",
+    {
+      skill: "Advanced",
+      tier: "Elite",
+      points: 10000,
+      name,
+      phone: "",
+      city: "RAK",
+      position: "",
+      sports: "",
+      photo: "",
+    },
+    true,
+  );
+  assert.equal((await c("state")).me.progress.points, 0);
   await c("logout");
   await c("login", { email, password });
   await c("profile", {
@@ -44,7 +61,6 @@ for (const [c, name] of [
     position: "Forward",
     phone: "555",
     photo: "",
-    skill: "Advanced",
   });
 }
 const { venues, sports, users } = await m("state"),
@@ -118,11 +134,29 @@ const rows = (await m("state")).bookings.filter(
 assert.equal(rows.length, 1);
 await m("status", { game, status: "Confirmed" });
 await s("check", { game, booking: rows[0].id, side: "A" });
+const winner = race[0].status === "fulfilled" ? p : q;
+assert.equal((await winner("state")).me.progress.points, 0);
 await m("score", { game, a: 2, b: 1, goals: { [rows[0].id]: 2 } });
 assert.equal(
   (await (race[0].status === "fulfilled" ? p : q)("state")).stats[0].goals,
   2,
 );
+assert.equal((await winner("state")).me.progress.points, 15);
+const { id: second } = await m("schedule", {
+  ...plan,
+  starts: date + "T09:00Z",
+  ends: date + "T10:00Z",
+  deadline: date + "T08:00Z",
+  status: "Open",
+});
+const { id: seat } = await winner("join", { game: second, price: 30 });
+await m("status", { game: second, status: "Confirmed" });
+await s("check", { game: second, booking: seat, side: "B" });
+await m("score", { game: second, a: 0, b: 1 });
+await m("score", { game: second, a: 0, b: 1 }, true);
+const earned = (await winner("state")).me.progress;
+assert.equal(earned.points, 30);
+assert.equal(earned.tier, "Regular");
 assert((await m("state")).results.some((x) => x.game === game));
 await a("user", {
   id: account.id,
@@ -165,3 +199,11 @@ assert(
     .payment === "Refunded",
 );
 console.log("PASS manual receipts, refunds and duplicate prevention");
+
+import { progression } from "./progression.mjs";
+assert.equal(progression(2, 2, 0).tier, "Regular");
+assert.equal(progression(1, 0, 1).points, 12);
+assert.equal(progression(10, 0, 0).tier, "Contender");
+assert.equal(progression(25, 0, 0).tier, "Pro");
+assert.equal(progression(50, 0, 0).tier, "Elite");
+console.log("PASS read-only tier and earned XP");
