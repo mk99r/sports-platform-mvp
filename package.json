@@ -1,12 +1,12 @@
 {
-  "name": "app-1",
+  "name": "playra",
   "version": "1.0.0",
   "description": "sports-platform-mvp",
-  "main": "index.js",
   "scripts": {
     "test": "playwright test",
     "start": "node server.mjs",
-    "build": "vite build"
+    "build": "vite build",
+    "verify": "npm run build && npm test"
   },
   "repository": {
     "type": "git",
@@ -14,7 +14,6 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/mk99r/sports-platform-mvp/issues"
@@ -32,5 +31,10 @@
     "react-dom": "^19.3.1",
     "vite": "^8.4.6",
     "zod": "^4.6.7"
-  }
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "prettier": "^3.10.3"
+  },
+  "private": true
 }

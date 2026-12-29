@@ -1,63 +1,167 @@
-import assert from 'node:assert/strict'
-const url='http://127.0.0.1:'+(process.env.PORT||4175)+'/api'
-function client(){
- let cookie=''
- return async(action,data={},reject=false)=>{
- const res=await fetch(url,{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
- if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0]
- const json=await res.json()
- assert.equal(res.ok,!reject,action+': '+(json.error||'unexpected access'))
- return json
- }
+import assert from "node:assert/strict";
+const url = "http://127.0.0.1:" + (process.env.PORT || 4175) + "/api";
+function client() {
+  let cookie = "";
+  return async (action, data = {}, reject = false) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...data, action }),
+    });
+    if (res.headers.has("set-cookie"))
+      cookie = res.headers.get("set-cookie").split(";")[0];
+    const json = await res.json();
+    assert.equal(
+      res.ok,
+      !reject,
+      action + ": " + (json.error || "unexpected access"),
+    );
+    return json;
+  };
 }
-const [a,m,p,q,s]=Array.from({length:5},client)
-const password='KickDemo!26',key=Date.now()
-for(const [c,role] of [[a,'admin'],[m,'manager'],[s,'staff']])await c('login',{email:role+'@playra.test',password})
-await p('venue',{},true)
-for(const [c,name] of [[p,'Fresh'],[q,'Other']]){
- const email=name+key+'@example.com'
- await c('register',{name,email,password});await c('logout');await c('login',{email,password})
- await c('profile',{name,city:'RAK',sports:'Football',position:'Forward',phone:'555',photo:'',skill:'Advanced'})
+const [a, m, p, q, s] = Array.from({ length: 5 }, client);
+const password = "KickDemo!26",
+  key = Date.now();
+for (const [c, role] of [
+  [a, "admin"],
+  [m, "manager"],
+  [s, "staff"],
+])
+  await c("login", { email: role + "@playra.test", password });
+await p("venue", {}, true);
+for (const [c, name] of [
+  [p, "Fresh"],
+  [q, "Other"],
+]) {
+  const email = name + key + "@example.com";
+  await c("register", { name, email, password });
+  await c("logout");
+  await c("login", { email, password });
+  await c("profile", {
+    name,
+    city: "RAK",
+    sports: "Football",
+    position: "Forward",
+    phone: "555",
+    photo: "",
+    skill: "Advanced",
+  });
 }
-const {venues,sports,users}=await m('state'),venue=venues[0].id
-const other=await a('venue',{name:'New '+key,location:'RAK',active:true})
-const account=(await a('state')).users.find(x=>x.name==='Other'&&x.email.includes(key))
-const data={venue,sport:sports.find(x=>x.name==='Football').id,name:'Test '+key,capacity:10,active:true,rate:20,description:'Test',opens:6,closes:23}
-await m('facility',{...data,venue:other.id},true)
-await p('facility',data,true)
-const {id:facility}=await m('facility',data)
-const date=new Date(Date.now()+86400000*7).toISOString().slice(0,10)
-const plan={facility,kind:'Match',format:'Singles',starts:date+'T12:00Z',ends:date+'T13:00Z',deadline:date+'T11:00Z',minimum:1,capacity:1,price:30,skill:'Advanced',status:'Draft',referee:users[0].id}
-const {id:game}=await m('schedule',plan)
-await m('schedule',plan,true)
-assert(!(await p('state')).games.some(x=>x.id===game))
-await m('status',{game,status:'Open'})
-assert((await p('state')).games.some(x=>x.id===game&&x.sport==='Football'))
-const join={game,price:30}
-assert((await p('join',{...join,fail:true})).failed)
-await p('join',join)
-const b=(await p('state')).bookings.find(x=>x.status==='Confirmed')
-assert.equal(b.payment,'Paid')
-await p('join',join,true)
-await q('join',join,true)
-await q('leave',{game,booking:b.id},true)
-const otherView=await q('state')
-assert(!otherView.bookings.length&&!otherView.users.length&&!JSON.stringify(otherView).includes('Fresh'+key))
-await q('wait',join)
-await p('leave',{game,booking:b.id})
-assert((await p('state')).bookings.some(x=>x.payment==='Refunded'))
-const race=await Promise.allSettled([p('join',join),q('join',join)])
-assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
-const rows=(await m('state')).bookings.filter(x=>x.game===game&&x.status==='Confirmed')
-assert.equal(rows.length,1)
-await m('status',{game,status:'Confirmed'})
-await s('check',{game,booking:rows[0].id,side:'A'})
-await m('score',{game,a:2,b:1,goals:{[rows[0].id]:2}})
-assert.equal((await (race[0].status==='fulfilled'?p:q)('state')).stats[0].goals,2)
-assert((await m('state')).results.some(x=>x.game===game))
-await a('user',{id:account.id,role:'manager',venue:other.id,can_score:false,active:true})
-await q('login',{email:account.email,password})
-assert(!(await q('state')).games.length)
-await q('cancel',{game},true)
-assert((await a('state')).bookings.some(x=>x.game===game&&x.payment==='Paid'))
-console.log('PASS registration, sessions, isolation, venue, publication, scheduling, payments, refunds, waitlist, race, check-in, stats, admin')
+const { venues, sports, users } = await m("state"),
+  venue = venues[0].id;
+const other = await a("venue", {
+  name: "New " + key,
+  location: "RAK",
+  active: true,
+});
+const account = (await a("state")).users.find(
+  (x) => x.name === "Other" && x.email.includes(key),
+);
+const data = {
+  venue,
+  sport: sports.find((x) => x.name === "Football").id,
+  name: "Test " + key,
+  capacity: 10,
+  active: true,
+  rate: 20,
+  description: "Test",
+  opens: 6,
+  closes: 23,
+};
+await m("facility", { ...data, venue: other.id }, true);
+await p("facility", data, true);
+const { id: facility } = await m("facility", data);
+const date = new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10);
+const plan = {
+  facility,
+  kind: "Match",
+  format: "Singles",
+  starts: date + "T12:00Z",
+  ends: date + "T13:00Z",
+  deadline: date + "T11:00Z",
+  minimum: 1,
+  capacity: 1,
+  price: 30,
+  skill: "Advanced",
+  status: "Draft",
+  referee: users[0].id,
+};
+const { id: game } = await m("schedule", plan);
+await m("schedule", plan, true);
+assert(!(await p("state")).games.some((x) => x.id === game));
+await m("status", { game, status: "Open" });
+assert(
+  (await p("state")).games.some((x) => x.id === game && x.sport === "Football"),
+);
+const join = { game, price: 30 };
+assert((await p("join", { ...join, fail: true })).failed);
+await p("join", join);
+const b = (await p("state")).bookings.find((x) => x.status === "Confirmed");
+assert.equal(b.payment, "Paid");
+await p("join", join, true);
+await q("join", join, true);
+await q("leave", { game, booking: b.id }, true);
+const otherView = await q("state");
+assert(
+  !otherView.bookings.length &&
+    !otherView.users.length &&
+    !JSON.stringify(otherView).includes("Fresh" + key),
+);
+await q("wait", join);
+await p("leave", { game, booking: b.id });
+assert((await p("state")).bookings.some((x) => x.payment === "Refunded"));
+const race = await Promise.allSettled([p("join", join), q("join", join)]);
+assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
+const rows = (await m("state")).bookings.filter(
+  (x) => x.game === game && x.status === "Confirmed",
+);
+assert.equal(rows.length, 1);
+await m("status", { game, status: "Confirmed" });
+await s("check", { game, booking: rows[0].id, side: "A" });
+await m("score", { game, a: 2, b: 1, goals: { [rows[0].id]: 2 } });
+assert.equal(
+  (await (race[0].status === "fulfilled" ? p : q)("state")).stats[0].goals,
+  2,
+);
+assert((await m("state")).results.some((x) => x.game === game));
+await a("user", {
+  id: account.id,
+  role: "manager",
+  venue: other.id,
+  can_score: false,
+  active: true,
+});
+await q("login", { email: account.email, password });
+assert(!(await q("state")).games.length);
+await q("cancel", { game }, true);
+assert(
+  (await a("state")).bookings.some(
+    (x) => x.game === game && x.payment === "Paid",
+  ),
+);
+console.log(
+  "PASS registration, sessions, isolation, venue, publication, scheduling, payments, refunds, waitlist, race, check-in, stats, admin",
+);
+const { id: privateGame } = await m("schedule", {
+  ...plan,
+  kind: "Private",
+  starts: date + "T14:00Z",
+  ends: date + "T15:00Z",
+  format: "Group hire",
+  status: "Open",
+});
+const privateBooking = (await m("state")).bookings.find(
+  (b) => b.game === privateGame,
+);
+const manual = { game: privateGame, booking: privateBooking.id };
+await m("paid", manual);
+await m("paid", manual, true);
+await m("cancel", manual);
+await q("refund", { ...manual, reference: "test" }, true);
+await m("refund", { ...manual, reference: "test" });
+await m("refund", { ...manual, reference: "test" }, true);
+assert(
+  (await m("state")).bookings.find((b) => b.id === privateBooking.id)
+    .payment === "Refunded",
+);
+console.log("PASS manual receipts, refunds and duplicate prevention");
