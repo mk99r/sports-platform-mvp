@@ -1,5 +1,6 @@
 // Rebuild from the authoritative competition result and confirmed lineup on each read.
 // v1: the outcome belongs to the side. Individual credit additionally needs check-in.
+import { career, thresholds, levels } from "./progression.mjs";
 import { leaderboard, samples } from "./players.mjs";
 const policy = Object.freeze({ version: 1, days: 90, minimum: 5 });
 const rowsSQL = `
@@ -152,9 +153,7 @@ function progress(history, goals) {
     })),
   };
 }
-export function projectRankings(rows, sport, identity, teams, now) {
-  const cutoff = now - policy.days * 86400000;
-  const clubs = new Set(teams.map((t) => t.id));
+function eligible(rows, sport, identity, now) {
   const verified = [],
     pending = [];
   for (const groupRows of group(
@@ -172,20 +171,69 @@ export function projectRankings(rows, sport, identity, teams, now) {
       else if (who === identity) pending.push(evidence(row));
     }
   }
+
+  const careers = new Map();
+  for (const [id, list] of group(verified, (r) => r.identity)) {
+    careers.set(
+      id,
+      career(
+        list.map((r) => ({ ...r, outcome: result(r).outcome })),
+        sport.records_goals,
+      ),
+    );
+  }
+  return { careers, verified, pending };
+}
+
+export async function syncTiers({ all }, sportId, game = null) {
+  // Serialize recalculations for this fixture's identities in consistent order.
+  const identities = await all(
+    `select i.id,i.player_tier,s.records_goals from sport_identities i join sports s on s.id=i.sport
+ where i.sport=$1 and ($2::uuid is null or exists(select 1 from challenge_lineup l where l.game=$2 and l.identity_id=i.id))
+ order by i.id for update of i`,
+    sportId,
+    game,
+  );
+  if (!identities.length) return;
+  const sport = { id: sportId, records_goals: identities[0].records_goals };
+  const { careers } = eligible(
+    await all(rowsSQL, sportId),
+    sport,
+    null,
+    Date.now(),
+  );
+  for (const i of identities) {
+    const tier = careers.get(i.id)?.tier ?? "Beginner";
+    if (tier === i.player_tier) continue;
+    await all(
+      "update sport_identities set player_tier=$1 where id=$2",
+      tier,
+      i.id,
+    );
+    if (levels.indexOf(tier) > levels.indexOf(i.player_tier)) {
+      await all(
+        `insert into notifications(player,identity_id,topic,message,event_key)
+      select i.player,i.id,'Progress',s.name||' · Promoted to '||$2::text,'promotion:v1:'||i.id||':'||$2::text
+      from sport_identities i join sports s on s.id=i.sport where i.id=$1
+      on conflict(player,event_key) do nothing`,
+        i.id,
+        tier,
+      );
+    }
+  }
+}
+export function projectRankings(rows, sport, identity, teams, now) {
+  const cutoff = now - policy.days * 86400000;
+  const clubs = new Set(teams.map((t) => t.id));
+  const { verified, pending, careers } = eligible(rows, sport, identity, now);
   const people = [];
   for (const [id, entries] of group(verified, (r) => r.identity)) {
     const first = entries[0];
     if (!first.active) continue;
-    const outcomes = entries.map((row) => result(row).outcome);
     people.push({
       name: shortName(first.name),
       mine: id === identity,
-      tier: first.player_tier,
-      played: entries.length,
-      wins: outcomes.filter((x) => x === "Win").length,
-      draws: outcomes.filter((x) => x === "Draw").length,
-      goals: entries.reduce((n, x) => n + (x.goals || 0), 0),
-      assists: entries.reduce((n, x) => n + (x.assists || 0), 0),
+      ...careers.get(id),
     });
   }
   const history = verified.filter((r) => r.identity === identity);
@@ -220,6 +268,8 @@ export function projectRankings(rows, sport, identity, teams, now) {
     for (const [season, list] of bySeason) boards.push(make(season, list));
   }
   return {
+    career: careers.get(identity) ?? career([], sport.records_goals),
+    thresholds,
     players: leaderboard(people, sport.records_goals),
     demo: !process.env.DATABASE_URL
       ? leaderboard(samples(sport.name), sport.records_goals)

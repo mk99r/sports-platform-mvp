@@ -11,7 +11,7 @@ import {
 } from "./competitions.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
 import { inbox, inboxAction, seasonNews } from "./notifications.mjs";
-import { rankings } from "./rankings.mjs";
+import { rankings, syncTiers } from "./rankings.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
 const str = z.string().trim().min(1).max(160),
@@ -160,7 +160,7 @@ export async function operate(
         stats.filter((s) => s.outcome === "Win").length,
         stats.filter((s) => s.outcome === "Draw").length,
       );
-    if (identity) me.progress.tier = identity.player_tier;
+
     if (player)
       for (const g of games) {
         delete g.creator;
@@ -169,6 +169,7 @@ export async function operate(
     const ranking = identity
       ? await rankings({ one, all }, identity, me.teams)
       : null;
+    if (identity) me.progress.tier = identity.player_tier = ranking.career.tier;
     return {
       me,
       settings: admin ? settings : { brand: settings.brand },
@@ -789,6 +790,7 @@ export async function operate(
     );
     if (action === "appeal.uphold") {
       await resolveAppeal("Upheld");
+      await syncTiers({ all }, g.sport_id, g.id);
       return {};
     }
     check(
@@ -820,6 +822,7 @@ export async function operate(
       reason: str.parse(d.reason),
       evidence: JSON.stringify(result),
     });
+    await syncTiers({ all }, g.sport_id, g.id);
     await audit({ game: g.id, appeal: appeal.id, revision: result.revision });
     for (const a of await all(
       "select id from profiles where role='admin' and active",
@@ -874,6 +877,7 @@ export async function operate(
       },
       row.id,
     );
+    await syncTiers({ all }, g.sport_id, g.id);
     await audit({
       game: g.id,
       previous: row.ranking_verified_by,
@@ -1250,6 +1254,7 @@ export async function operate(
       revision?.id,
     );
     await save("matches", { status: "Completed" }, g.id);
+    if (revision) await syncTiers({ all }, g.sport_id, g.id);
     await all(
       "update notifications set expires_at=now() where game=$1 and topic='Reminders' and expires_at>now()",
       g.id,

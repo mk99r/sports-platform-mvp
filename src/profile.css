@@ -303,3 +303,17 @@
 .personal summary:hover {
   border-color: #00e4f3;
 }
+
+.personal .tierProgress {
+  padding: 14px;
+  background: #071428;
+  border: 1px solid #23425e;
+  border-radius: 14px;
+  text-align: left;
+  margin: 12px 0;
+}
+.tierProgress > strong { color: #2be3ef; font-size: 15px; }
+.tierProgress > div { display: grid; grid-template-columns: 1fr auto; margin-top: 10px; }
+.tierProgress progress { grid-column: 1 / -1; }
+.tierProgress table { width: 100%; min-width: 0; font-size: 11px; }
+.tierProgress :is(th,td) { padding: 5px 1px; text-align: left; }

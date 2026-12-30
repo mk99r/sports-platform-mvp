@@ -1,4 +1,4 @@
-import { levels } from "./progression.mjs";
+import { levels, metrics, attained } from "./progression.mjs";
 // Column order matches the local portrait atlas. These are display fixtures only.
 const names = {
   Football: [
@@ -66,7 +66,7 @@ export function samples(sport) {
   const col = Object.keys(names).indexOf(sport);
   return (names[sport] || []).map((name, row) => {
     const k = (row * 7 + col * 3) % 10;
-    const played = 7 + k * 3 + col;
+    const played = 3 + k * 6 + col;
     const wins = Math.floor(played * (0.31 + k * 0.054));
     const draws = ["Football", "Cricket"].includes(sport)
       ? Math.min(played - wins, (k + 2) % 5)
@@ -74,7 +74,7 @@ export function samples(sport) {
     return {
       name,
       portrait: [col, row],
-      tier: levels[Math.floor(k / 2)],
+
       played,
       wins,
       draws,
@@ -86,17 +86,13 @@ export function samples(sport) {
 export function leaderboard(rows, football) {
   const sorted = rows
     .map((r) => {
-      // Two neutral games smooth the rating for new players.
-      const rating = Math.round(
-        (100 * (r.wins + r.draws / 2 + 1)) / (r.played + 2),
-      );
-      const points =
-        r.played * 2 +
-        r.wins * 5 +
-        r.draws * 2 +
-        rating +
-        (football ? 3 * r.goals + 2 * r.assists : 0);
-      return { ...r, rating, points, losses: r.played - r.wins - r.draws };
+      const score = metrics(r, football);
+      return {
+        ...r,
+        ...score,
+        tier: r.tier ?? levels[attained(r.played, score)],
+        losses: r.played - r.wins - r.draws,
+      };
     })
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   sorted.forEach(

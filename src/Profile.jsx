@@ -39,7 +39,7 @@ function weeklyStreak(results, today) {
   while (weeks.has(streak)) streak++;
   return streak;
 }
-function Summary({ me, photo, results, today }) {
+function Summary({ me, photo, results, today, rankings }) {
   const { tier, points, awards } = me.progress;
   const streak = weeklyStreak(results, today);
   return (
@@ -115,7 +115,10 @@ function Summary({ me, photo, results, today }) {
         </div>
       </dl>
       <div className="xpTrack">
-        <p>{me.progress.levels.join(" / ")}</p>
+        <TierProgress
+          rankings={rankings}
+          football={me.identity.name === "Football"}
+        />
         <details>
           <summary>How streaks and XP work</summary>
           <p>
@@ -130,6 +133,71 @@ function Summary({ me, photo, results, today }) {
   );
 }
 
+function TierProgress({ rankings, football }) {
+  const { career: c, thresholds } = rankings;
+  const criteria = [
+    ["played", "Verified games"],
+    ["performance", "Performance points"],
+    ["rating", "Rating"],
+  ];
+  return (
+    <section className="tierProgress">
+      <strong>
+        {c.next ? "Next tier · " + c.next.tier : "Superstar · Highest tier"}
+      </strong>
+      {criteria.map(([key, label]) => (
+        <div key={key}>
+          <span>{label}</span>
+          <b>
+            {c[key]}
+            {c.next ? " / " + c.next[key] : ""}
+          </b>
+          {c.next && (
+            <progress
+              aria-label={label}
+              value={Math.min(c[key], c.next[key])}
+              max={c.next[key]}
+            />
+          )}
+        </div>
+      ))}
+      <details>
+        <summary>How to progress</summary>
+        <p>
+          Meet all three targets in verified competitions in this sport. Wins
+          earn 5 performance points and draws earn 2.
+          {football ? " Goals earn 3 and assists earn 2." : ""} Rating uses the
+          win and draw average shown in Rankings.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Games</th>
+              <th>Points</th>
+              <th>Rating</th>
+            </tr>
+          </thead>
+          <tbody>
+            {thresholds.map((t) => (
+              <tr key={t.tier}>
+                <th>{t.tier}</th>
+                <td>{t.played}</td>
+                <td>{t.performance}</td>
+                <td>{t.rating}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          Later losses keep your earned tier. Disputed, corrected or withdrawn
+          results can change it. Friendlies and XP do not count toward
+          promotion.
+        </p>
+      </details>
+    </section>
+  );
+}
 function Record({ stats, sport }) {
   const goals = stats.reduce((n, s) => n + (s.goals || 0), 0),
     assists = stats.reduce((n, s) => n + (s.assists || 0), 0);
@@ -240,7 +308,13 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
     <div className="personal">
       <div className="bioCard">
         <SportSwitcher db={db} run={run} />
-        <Summary me={me} photo={photo} results={results} today={date(now)} />
+        <Summary
+          rankings={db.rankings}
+          me={me}
+          photo={photo}
+          results={results}
+          today={date(now)}
+        />
         <Record stats={stats} sport={me.identity.name} />
         <details className="editProfile" open={setup}>
           <summary>

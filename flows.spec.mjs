@@ -445,6 +445,14 @@ test("five sports and read-only player tier", async ({ page }) => {
   }
   await click("Open profile");
   await expect(page.locator(".tierTitle")).toContainText("Beginner");
+  await expect(page.locator(".tierProgress")).toContainText(
+    "Next tier · Amateur",
+  );
+  await page.getByText("How to progress").click();
+  await expect(page.locator(".tierProgress tbody tr")).toHaveCount(5);
+  await page.locator(".tierProgress").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/tier.png" });
+  await page.getByText("How to progress").click();
   await expect(page.locator(".recordStats span")).toHaveText([
     "Played",
     "Wins",

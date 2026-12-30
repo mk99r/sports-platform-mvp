@@ -136,10 +136,18 @@ Apply 012_pilot.sql after 011 on hosted installations. Start with a backup and p
 
 ## Player points and football contributions
 
-Apply 013_player_points.sql after 012 before deploying the server and client together. Local startup applies it once. Existing identities retain XP and history. The replacement tier starts at Beginner. Amateur, Semi-Pro, Pro and Superstar are reserved for later progression. Users cannot set their tier. There is no automatic promotion.
+Apply 013_player_points.sql after 012 before deploying the server and client together. Local startup applies it once. Existing identities retain XP and history. The replacement tier starts at Beginner. Automatic promotions use the verified progression policy below. Users cannot set their tier.
 
 Football scoring records assists by booking alongside goals. Old records default to zero recorded assists. G/A is computed from goals plus assists. The server rejects per-player contributions or team assist totals above the team score. It cannot identify individual goal events from aggregate totals.
 
 The all-format player board uses verified competition results in the active sport. Rating is the rounded percentage of wins plus half draws, with one win and one loss added to stabilize small samples. Points equal rating plus 2 per game, 5 per win and 2 per draw. Football adds 3 per goal and 2 per assist. Equal scores share a position. Existing format and period tables remain under Competition records. These are provisional weights.
 
 The local demo loads read-only fixtures from players.mjs and a generated portrait atlas in public/players.jpg. These 50 fictional profiles do not create logins, transactions or match history. Network database mode omits demo rankings.
+
+## Automatic promotion policy v1
+
+A sporting identity earns the highest tier for which all three thresholds were reached together after any verified competition match. Read the thresholds in progression.mjs. Amateur requires 5 games, 10 performance points and a 45 rating. Semi-Pro requires 15, 35 and 50. Pro requires 30, 80 and 60. Superstar requires 50, 150 and 70.
+
+Only confirmed, checked-in participants with statistics in the verified lineup qualify. Count the full history across formats in this sport, in scheduled order. Use the existing leaderboard rating and performance weights. Performance points exclude the games and rating components of the total leaderboard score. Other sports currently record outcomes only. Football also counts individual goals and assists. Further losses may lower a rating without revoking a tier.
+
+The API updates sport_identities.player_tier in the result or appeal transaction and reconciles previously verified history on startup. No new migration after 013 is required. A disputed, corrected or withdrawn result leaves the calculation until eligible again. Replay prevents duplicate credit. Promotion notifications respect the Progress preference and occur once per tier per identity. Fictional display profiles use their sample totals independently.

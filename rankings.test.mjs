@@ -1,5 +1,24 @@
 import assert from "node:assert/strict";
 import { samples, leaderboard } from "./players.mjs";
+import { career, attained, thresholds } from "./progression.mjs";
+for (const [index, t] of thresholds.entries()) {
+  const history = Array.from({ length: t.played }, () => ({ outcome: "Win" }));
+  assert.equal(career(history, false).tier, t.tier);
+  assert.equal(attained(t.played, t), index);
+  if (index) {
+    for (const key of ["played", "rating", "performance"]) {
+      const short = { ...t, [key]: t[key] - 1 };
+      assert(attained(short.played, short) < index);
+    }
+    assert.equal(
+      career([...history, ...Array(100).fill({ outcome: "Loss" })], false).tier,
+      t.tier,
+    );
+  }
+}
+const contributions = Array(5).fill({ outcome: "Draw", goals: 1, assists: 1 });
+assert.equal(career(contributions, true).performance, 35);
+assert.equal(career(contributions, false).performance, 10);
 const profiles = [
   "Football",
   "Cricket",
@@ -208,7 +227,30 @@ try {
   assert.equal(data.progress.played, 6);
   assert.equal(data.players.length, 3);
   assert.equal(data.demo.length, 10);
-  assert(data.players.every((p) => p.tier === "Beginner"));
+  assert.deepEqual(
+    data.players.map((p) => p.tier),
+    ["Amateur", "Amateur", "Beginner"],
+  );
+  assert.equal(data.career.tier, "Amateur");
+  assert.equal((await readInbox()).me.progress.tier, "Amateur");
+  const secondary = await transaction(async (q) =>
+    q.save("sport_identities", {
+      sport: (await q.one("select id from sports where name='Tennis'")).id,
+      player: players[0].player,
+    }),
+  );
+  const switched = await transaction((q) =>
+    operate(q, { id: players[0].player, role: "player" }, "state", {}, assert, {
+      active_identity: secondary.id,
+    }),
+  );
+  assert.equal(switched.me.progress.tier, "Beginner");
+  assert.equal(switched.rankings.career.played, 0);
+  assert(!switched.notes.some((n) => n.message.includes("Promoted")));
+  assert.equal(
+    milestones.filter((n) => n.message.includes("Promoted to Amateur")).length,
+    1,
+  );
   assert.deepEqual(
     board.players.ranked.map((r) => r.rank),
     [1, 1, 3],
@@ -317,6 +359,26 @@ try {
   });
   const reduced = await get();
   assert.equal(reduced.players[0].played, 4);
+  assert.equal(reduced.career.tier, "Beginner");
+  const persisted = () =>
+    transaction((q) =>
+      q.one(
+        "select player_tier from sport_identities where id=$1",
+        players[0].id,
+      ),
+    );
+  assert.equal((await persisted()).player_tier, "Beginner");
+  await act(admin, "ranking.verify", {
+    game: games[1],
+    version: await version(games[1]),
+  });
+  assert.equal((await persisted()).player_tier, "Amateur");
+  assert.equal(
+    (await readInbox()).notes.filter((n) =>
+      n.message.includes("Promoted to Amateur"),
+    ).length,
+    1,
+  );
   assert.equal(reduced.progress.awards[2].proof, undefined);
   const empty = projectRankings(
     [{ sport: "other", identity: players[0].id }],

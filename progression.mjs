@@ -17,3 +17,57 @@ export const earnedStats = `
   join sport_identities i on i.id=b.identity_id and i.player=ps.player and i.sport=m.sport_id and b.participation='identity'
   join match_players mp on mp.booking=b.id and mp.checked
 `;
+
+export const thresholds = [
+  [0, 0, 0],
+  [5, 10, 45],
+  [15, 35, 50],
+  [30, 80, 60],
+  [50, 150, 70],
+].map(([played, performance, rating], index) => ({
+  tier: levels[index],
+  played,
+  performance,
+  rating,
+}));
+
+// Same rating and result weights as the overall player leaderboard.
+export function metrics(r, football) {
+  const rating = r.played
+    ? Math.round((100 * (r.wins + r.draws / 2 + 1)) / (r.played + 2))
+    : 0;
+  const performance =
+    r.wins * 5 +
+    r.draws * 2 +
+    (football ? 3 * (r.goals || 0) + 2 * (r.assists || 0) : 0);
+  return { rating, performance, points: r.played * 2 + performance + rating };
+}
+export function attained(played, { performance, rating }) {
+  return thresholds.findLastIndex(
+    (t) =>
+      played >= t.played && performance >= t.performance && rating >= t.rating,
+  );
+}
+
+// Replay chronological prefixes so an ordinary loss cannot revoke a milestone.
+// Removing an invalid result also removes any milestone that depended on it.
+export function career(history, football) {
+  const r = { played: 0, wins: 0, draws: 0, goals: 0, assists: 0 };
+  let best = 0;
+  for (const entry of history) {
+    r.played++;
+    if (entry.outcome === "Win") r.wins++;
+    if (entry.outcome === "Draw") r.draws++;
+    if (football) {
+      r.goals += entry.goals || 0;
+      r.assists += entry.assists || 0;
+    }
+    best = Math.max(best, attained(r.played, metrics(r, football)));
+  }
+  return {
+    ...r,
+    ...metrics(r, football),
+    tier: levels[best],
+    next: thresholds[best + 1] || null,
+  };
+}

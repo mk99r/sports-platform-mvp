@@ -11,6 +11,14 @@ import {
   secret,
 } from "./db.mjs";
 import { operate } from "./engine.mjs";
+import { syncTiers } from "./rankings.mjs";
+// Reconcile already verified seasons on upgrade, without touching match history.
+await transaction(async (q) => {
+  const sports = await q.all(
+    "select distinct m.sport_id from matches m join match_results r on r.game=m.id where r.ranking_verified_at is not null order by m.sport_id",
+  );
+  for (const s of sports) await syncTiers(q, s.sport_id);
+});
 const app = express(),
   port = Number(process.env.PORT || 4173);
 app.disable("x-powered-by");
