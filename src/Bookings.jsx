@@ -1,3 +1,4 @@
+import { PlayerAppeal } from "./Integrity";
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronLeft, MapPin, Users, Clock, CheckCircle2 } from "lucide-react";
 import { day, time, money } from "./domain";
@@ -199,9 +200,11 @@ export function Detail({ db, g, go, back, run, busy }) {
           </p>
           {result && g.fixture && (
             <p>
-              {result.ranking_verified_at
-                ? "Verified for rankings"
-                : "Awaiting ranking verification"}
+              {result.disputed
+                ? "Under review · Ranking credit paused"
+                : result.ranking_verified_at
+                  ? "Verified for rankings"
+                  : "Awaiting ranking verification"}
             </p>
           )}
           {result && (
@@ -210,6 +213,9 @@ export function Detail({ db, g, go, back, run, busy }) {
               {result.decider &&
                 " · " + result.decider + " wins · " + result.explanation}
             </h2>
+          )}
+          {result && g.fixture && (
+            <PlayerAppeal {...{ db, g, b, result, run }} />
           )}
           {video?.url === "/sample.webm" ? (
             <video

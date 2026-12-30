@@ -740,6 +740,29 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await player.screenshot({ path: "test-results/rankings.png" });
+  await player.goto("/#Details/" + game);
+  await player.reload();
+  await player.getByText("Appeal this score").click();
+  await player.getByLabel("Reason for appeal").fill("Check the second game");
+  await click(player, "Submit appeal");
+  await expect(player.getByText(/Ranking credit paused/)).toBeVisible();
+  expect((await api(peer, "state")).appeals).toEqual([]);
+  await page.reload();
+  await click(page, "Matches");
+  await expect(page.getByText("Score appeals (1)")).toBeVisible();
+  await page
+    .getByRole("button", { name: /Badminton.*Review/ })
+    .first()
+    .click();
+  await page
+    .getByLabel("Decision reason")
+    .fill("Both games confirmed by replay");
+  await click(page, "Uphold recorded score");
+  await expect(page.getByText(/Score upheld/)).toBeVisible();
+  await player.reload();
+  await expect(
+    player.getByText("Both games confirmed by replay"),
+  ).toBeVisible();
   await player.close();
   await peer.close();
 });

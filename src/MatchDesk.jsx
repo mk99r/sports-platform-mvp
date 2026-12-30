@@ -1,9 +1,12 @@
+import { AppealHistory } from "./Integrity";
 import React from "react";
 import { ChevronLeft, MapPin, Clock, Users } from "lucide-react";
 import { Form, Field } from "./ui";
 import { day, time, status, money } from "./domain";
 export function MatchDesk({ db, g, go, owner, run, schedule }) {
   const { me, users, bookings, results, videos } = db;
+  const items = db.appeals.filter((x) => x.game === g.id);
+  const pending = items.find((a) => !a.decision);
   const selected = g.id;
   const change = (action, data = {}, message = "Updated") =>
     run(action, { game: selected, ...data }, null, message);
@@ -21,7 +24,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
       db.seasons.some(
         (s) =>
           s.id === g.season_id &&
-          s.status === "Active" &&
+          ((pending && s.status === "Completed") || s.status === "Active") &&
           (s.kind === "League" ||
             s.fixtures.at(-1)?.round_no ===
               s.fixtures.find((f) => f.game === g.id)?.round_no),
@@ -79,7 +82,43 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
         {result && g.fixture && (
           <section>
             <h3>Ranking review</h3>
-            {result.ranking_verified_at ? (
+            <AppealHistory items={items} />
+            {result.disputed ? (
+              <>
+                <p>
+                  Under review · Ranking credit and season advancement paused.
+                </p>
+                {pending && (
+                  <>
+                    <p>
+                      {correcting
+                        ? "Use Correct result below to replace the score, or uphold it here."
+                        : "A later round exists. Escalate bracket changes before closing this appeal."}
+                    </p>
+                    <Form
+                      label="Uphold recorded score"
+                      on={({ reason }) =>
+                        change(
+                          "appeal.uphold",
+                          {
+                            reason,
+                            version: result.updated_at,
+                            appeal: pending.id,
+                          },
+                          "Recorded score upheld",
+                        )
+                      }
+                    >
+                      <Field
+                        name="reason"
+                        label="Decision reason"
+                        maxLength={160}
+                      />
+                    </Form>
+                  </>
+                )}
+              </>
+            ) : result.ranking_verified_at ? (
               <>
                 <p>Verified · {day(result.ranking_verified_at)}</p>
                 {me.role === "admin" && (
@@ -264,6 +303,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                       goals,
                       reason,
                       version: result?.updated_at,
+                      appeal: pending?.id,
                     })
                   }
                 >

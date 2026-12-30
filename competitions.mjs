@@ -62,7 +62,7 @@ export function validateResult(g, score, d, check) {
 const seasonsSQL = `select s.id,s.name,s.competition,s.first_day::text,s.last_day::text,s.rules,s.status,
  c.sport,c.kind,c.side_size,c.name title,t.name sport_name from seasons s join competitions c on c.id=s.competition join sports t on t.id=c.sport`;
 const fixturesSQL = `select f.*,a.name home_name,b.name away_name,x.id proposal,x.starts,x.ends,x.venue,v.name venue_name,x.price,m.id game,
- case when f.away is null then 'Bye' when m.id is not null then m.status when x.status='Accepted' and x.starts<=now() then 'Expired' else coalesce(x.status,'Unscheduled') end status,
+ case when exists(select 1 from result_appeals a where a.game=m.id and a.decision is null) then 'Under review' when f.away is null then 'Bye' when m.id is not null then m.status when x.status='Accepted' and x.starts<=now() then 'Expired' else coalesce(x.status,'Unscheduled') end status,
  r.a,r.b,r.decider,r.explanation from season_fixtures f join season_entries a on a.id=f.home left join season_entries b on b.id=f.away
  left join lateral (select * from challenges where fixture=f.id order by created_at desc limit 1) x on true
  left join venues v on v.id=x.venue left join matches m on m.challenge=x.id left join match_results r on r.game=m.id`;
@@ -153,6 +153,7 @@ export async function competitionState(all, me, i) {
       const last = s.fixtures.at(-1);
       if (
         last &&
+        !s.fixtures.some((f) => f.status === "Under review") &&
         s.fixtures.filter((f) => f.round_no === last.round_no).length === 1
       )
         s.champion = s.entries.find((e) => e.id === winner(last))?.name;

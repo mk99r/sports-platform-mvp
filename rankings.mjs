@@ -23,7 +23,8 @@ join profiles p on p.id=i.player
 join bookings b on b.id=l.booking and b.game=m.id and b.player=i.player and b.identity_id=i.id and b.participation='identity' and b.status='Confirmed'
 join match_players mp on mp.booking=b.id and mp.checked and mp.side=l.side
 join player_statistics ps on ps.game=m.id and ps.player=b.player
-where m.sport_id=$1 and m.status='Completed'
+where not exists(select 1 from result_appeals a where a.game=m.id and a.decision is null)
+and m.sport_id=$1 and m.status='Completed'
 and ((e.club is null and i.id in(e.applicant,e.partner)) or exists
 (select 1 from club_members cm where cm.id=l.member and cm.club=e.club and cm.identity_id=i.id))
 order by m.starts,m.id,l.side,i.id`;

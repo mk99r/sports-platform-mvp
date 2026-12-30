@@ -1,6 +1,7 @@
 import { Competitions } from "./Competitions";
 import { VenueChallenges } from "./Challenges";
 import { MatchDesk } from "./MatchDesk";
+import { IntegrityReport } from "./Integrity";
 import React, { useState, useEffect } from "react";
 import {
   House,
@@ -287,7 +288,11 @@ export function Operations({ db, sign, run, busy, toast }) {
       g.fixture &&
       g.status === "Completed" &&
       results.some(
-        (r) => r.game === g.id && !r.ranking_verified_at && !r.submitted_by_me,
+        (r) =>
+          r.game === g.id &&
+          !r.disputed &&
+          !r.ranking_verified_at &&
+          !r.submitted_by_me,
       ) &&
       Date.parse(g.ends) <= Date.now(),
   );
@@ -307,10 +312,19 @@ export function Operations({ db, sign, run, busy, toast }) {
             {controls}
           </>
         )}
+        {me.role === "admin" && (
+          <IntegrityReport
+            db={db}
+            games={games.filter(matchFilter)}
+            open={open}
+          />
+        )}
         {!!review.length && (owner || me.can_score) && (
           <details>
-            <summary>Ranking reviews ({review.length})</summary>
-            {rows(review)}
+            <summary>
+              Ranking reviews ({review.filter(matchFilter).length})
+            </summary>
+            {rows(review.filter(matchFilter))}
           </details>
         )}
         {rows(games.filter(matchFilter))}

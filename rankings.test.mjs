@@ -170,7 +170,63 @@ try {
     0,
   );
   const game = games[0];
+  const participant = (n) => ({ role: "player", id: players[n].player });
+  const request = {
+    game,
+    version: await version(game),
+    reason: "Score reversed",
+  };
+  await assert.rejects(
+    act(participant(3), "appeal.open", request),
+    /checked-in/,
+  );
+  await assert.rejects(
+    act(participant(0), "appeal.open", {
+      ...request,
+      expectedIdentity: players[1].id,
+    }),
+    /active sport/,
+  );
+  await act(participant(0), "appeal.open", request);
+  const current = () =>
+    transaction((q) =>
+      q.one(
+        "select * from result_appeals where game=$1 and decision is null",
+        game,
+      ),
+    );
+  const appeal = (await current()).id;
+  assert.equal((await get()).progress.played, 5);
+  await assert.rejects(
+    act(participant(1), "appeal.open", request),
+    /already under/,
+  );
+  await assert.rejects(
+    act(admin, "competition.advance", { season: season.id }),
+    /Resolve every fixture/,
+  );
+  await assert.rejects(
+    act(admin, "ranking.withdraw", request),
+    /Resolve the appeal/,
+  );
+  await assert.rejects(act(manager, "appeal.uphold", { ...request, appeal }));
+  await act(admin, "appeal.uphold", {
+    ...request,
+    appeal,
+    reason: "Reviewed replay",
+  });
+  assert.equal((await get()).progress.played, 6);
+  await assert.rejects(
+    act(participant(0), "appeal.open", request),
+    /already appealed/,
+  );
+  await act(participant(1), "appeal.open", request);
+  await assert.rejects(
+    act(admin, "appeal.uphold", { ...request, appeal }),
+    /Reload/,
+  );
   await act(admin, "correct", {
+    appeal: (await current()).id,
     game,
     version: await version(game),
     a: 0,
@@ -182,6 +238,7 @@ try {
       .length,
     0,
   );
+  assert.equal(await current(), undefined);
   await act(manager, "ranking.verify", { game, version: await version(game) });
   assert.equal(
     (await get()).boards.find((b) => b.size === 5 && !b.season).players

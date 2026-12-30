@@ -209,8 +209,45 @@ export async function operate(
               ...(admin ? [] : [me.venue]),
             )
           : [],
+      integrityLog: admin
+        ? (
+            await all(`select l.id,l.action,l.created_at,l.target,p.name actor from audit_logs l left join profiles p on p.id=l.actor
+      where l.action in ('appeal.open','appeal.uphold','correct','ranking.verify','ranking.withdraw','score') order by l.created_at desc`)
+          ).flatMap(({ target, ...event }) => {
+            const { game, reason, appeal, decision } = JSON.parse(target);
+            if (
+              !game ||
+              (event.action === "correct" && !reason) ||
+              !games.some((g) => g.id === game && g.fixture)
+            )
+              return [];
+            const action = decision
+              ? "Score " + decision.toLowerCase()
+              : {
+                  "appeal.open": "Appeal opened",
+                  correct: "Score corrected",
+                  "ranking.verify": "Result verified",
+                  "ranking.withdraw": "Credit withdrawn",
+                  score: "Score published",
+                }[event.action];
+            return [{ ...event, action, game, reason, appeal }];
+          })
+        : [],
+      appeals:
+        admin || identity
+          ? await all(
+              `select a.id,a.game,a.revision,a.reason,a.created_at,a.decision,a.resolution,a.resolved_at,
+        a.evidence->>'a' as a,a.evidence->>'b' as b,a.evidence->>'decider' as decider,
+        p.name reviewer from result_appeals a left join profiles p on p.id=a.reviewer
+        where a.game=any($1::uuid[]) and ($2 or a.identity_id=$3)
+        order by a.created_at desc`,
+              ids,
+              admin,
+              identity?.id || null,
+            )
+          : [],
       results: await all(
-        "select game,a,b,decider,explanation,updated_at,ranking_verified_at,scorer=$2 as submitted_by_me from match_results where game=any($1::uuid[])",
+        "select game,a,b,decider,explanation,revision,exists(select 1 from result_appeals a where a.game=match_results.game and a.decision is null) disputed,updated_at,ranking_verified_at,scorer=$2 as submitted_by_me from match_results where game=any($1::uuid[])",
         ids,
         me.id,
       ),
@@ -697,7 +734,91 @@ export async function operate(
     });
     return {};
   }
+  const pending =
+    g.fixture && g.status === "Completed"
+      ? await one(
+          "select * from result_appeals where game=$1 and decision is null",
+          g.id,
+        )
+      : null;
+  const resolveAppeal = async (decision) => {
+    check(
+      admin && pending && d.appeal === pending.id,
+      "Reload the open appeal.",
+    );
+    await save(
+      "result_appeals",
+      {
+        decision,
+        resolution: str.parse(d.reason),
+        reviewer: me.id,
+        resolved_at: new Date(),
+      },
+      pending.id,
+    );
+    await audit({
+      game: g.id,
+      appeal: pending.id,
+      revision: pending.revision,
+      decision,
+    });
+    for (const x of active)
+      if (x.checked)
+        await notify(
+          x.player,
+          g.sport + " · Score " + decision.toLowerCase() + " · " + label,
+        );
+  };
+  if (action === "appeal.open" || action === "appeal.uphold") {
+    check(g.fixture && g.status === "Completed");
+    await one("select id from seasons where id=$1 for update", g.season_id);
+    const result = await one("select * from match_results where game=$1", g.id);
+    check(
+      result && d.version && +new Date(d.version) === +result.updated_at,
+      "Reload the current score.",
+    );
+    if (action === "appeal.uphold") {
+      await resolveAppeal("Upheld");
+      return {};
+    }
+    check(
+      identity &&
+        identity.sport === g.sport_id &&
+        active.some(
+          (x) =>
+            x.player === me.id &&
+            x.identity_id === identity.id &&
+            x.participation === "identity" &&
+            x.checked,
+        ),
+      "Use the checked-in sporting identity.",
+    );
+    check(!pending, "This result is already under review.");
+    check(
+      !(await one(
+        "select id from result_appeals where game=$1 and revision=$2 and identity_id=$3",
+        g.id,
+        result.revision,
+        identity.id,
+      )),
+      "You already appealed this score.",
+    );
+    const appeal = await save("result_appeals", {
+      game: g.id,
+      identity_id: identity.id,
+      revision: result.revision,
+      reason: str.parse(d.reason),
+      evidence: JSON.stringify(result),
+    });
+    await audit({ game: g.id, appeal: appeal.id, revision: result.revision });
+    for (const a of await all(
+      "select id from profiles where role='admin' and active",
+    ))
+      await notify(a.id, g.sport + " · Score appeal · " + label);
+    return {};
+  }
   if (action === "ranking.verify" || action === "ranking.withdraw") {
+    check(!pending, "Resolve the appeal before reviewing ranking credit.");
     const verify = action === "ranking.verify";
     check(
       g.fixture &&
@@ -766,7 +887,12 @@ export async function operate(
       "select id,status from seasons where id=$1 for update",
       g.season_id,
     );
-    check(season.status === "Active", "This season is locked.");
+    check(
+      season.status === "Active" || (pending && season.status === "Completed"),
+      "This season is locked.",
+    );
+    if (pending) await resolveAppeal("Corrected");
+    else check(!d.appeal, "Reload the current appeal.");
     if (g.competition_kind === "Tournament")
       check(
         !(await one(
@@ -1074,6 +1200,7 @@ export async function operate(
         decider: null,
         explanation: null,
         ...score,
+        revision: revision ? revision.revision + 1 : 1,
         scorer: me.id,
         ranking_verified_by: null,
         ranking_verified_at: null,

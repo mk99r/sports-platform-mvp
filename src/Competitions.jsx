@@ -132,7 +132,11 @@ function Standings({ s }) {
     <div className="seasonTable">
       <table>
         <caption>
-          {s.status === "Completed" ? "Final" : "Provisional"} standings
+          {s.status === "Completed" &&
+          !s.fixtures.some((f) => f.status === "Under review")
+            ? "Final"
+            : "Provisional"}{" "}
+          standings
         </caption>
         <thead>
           <tr>
@@ -296,6 +300,12 @@ export function Competitions({ db, run, open }) {
               </small>
             </summary>
             <p>
+              {s.fixtures.some((f) => f.status === "Under review") && (
+                <strong>
+                  Score under review · Advancement paused
+                  <br />
+                </strong>
+              )}
               {s.first_day} – {s.last_day}
             </p>
             <p>
