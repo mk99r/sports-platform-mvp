@@ -83,3 +83,11 @@ Choose Rankings in the main navigation. Tap the header avatar to open Profile. T
 After a competition game ends, a different authorized official can open the match through Matches or Assignments and choose Verify for rankings. The scorer cannot verify the same score. The ranking review queue lists eligible fixtures. Profile XP and the season table still follow the existing published score workflow. Casual games, team friendlies, pending results and unchecked players do not earn competition credit.
 
 Check the counted fixture list and open an earned achievement to see its evidence. All new identities start at Beginner. Tap the avatar and open How to progress to see the three promotion targets. Each identity progresses from verified results in that sport. XP still accrues independently and does not promote players. Lifetime awards remain specific to the active sport. Switch identities to see an independent record.
+
+## Performance and reports
+
+Open the avatar and scroll to Performance. Select a season, the last seven days, the last 30 days or all time. Form is shown oldest to newest across the five latest results. The graph covers the latest ten. Select a game or badge to view its source report. Stars indicate Player of the Match awards.
+
+Under Rankings, choose Verified for actual sport records or Demo for fictional profiles. Scroll to Compare for a radar chart, player statistics and head-to-head results. Only games on opposing sides count. Individual stat axes use the larger of the two totals. Win rate and rating use a 100-point scale. Missing statistics are shown as dashes. Demo profiles have aggregate totals only, so they have no time windows, improvement trends, head-to-head history or reports.
+
+Use Leaders to select statistics. Most improved compares the last three match ratings with the prior three in the same period. Only positive changes are listed. The operating system share sheet or PNG download is available inside a verified report.

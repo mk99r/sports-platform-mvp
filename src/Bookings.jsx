@@ -1,3 +1,4 @@
+import { Report } from "./Report";
 import { PlayerAppeal } from "./Integrity";
 import { totals } from "../sportStats.mjs";
 import React, { useState, useRef, useEffect } from "react";
@@ -229,7 +230,10 @@ export function Detail({ db, g, go, back, run, busy }) {
             </section>
           )}
           {result && g.fixture && (
-            <PlayerAppeal {...{ db, g, b, result, run }} />
+            <>
+              <Report db={db} g={g} />
+              <PlayerAppeal {...{ db, g, b, result, run }} />
+            </>
           )}
           {video?.url === "/sample.webm" ? (
             <video

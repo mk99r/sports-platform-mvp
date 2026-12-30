@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { date, day, time } from "./domain";
 import { Field, Form } from "./ui";
+import { Performance } from "./Analytics";
 import { RankingLink } from "./Rankings";
 import { Challenges } from "./Challenges";
 import { ProfileTeams } from "./ProfileTeams";
@@ -421,6 +422,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
         </button>
         <RankingLink db={db} go={go} run={run} />
 
+        <Performance db={db} open={open} />
         <div className="bookedGames">
           <h2>Booked matches</h2>
           {booked.length ? (

@@ -61,6 +61,24 @@ assert.throws(() =>
     assert,
   ),
 );
+import { headToHead, summary, analyze } from "./analytics.mjs";
+const tie = analyze(
+  ["A", "B"].map((side, i) => ({
+    identity: i,
+    game: 1,
+    side,
+    outcome: "Draw",
+    goals: 1,
+    assists: 0,
+  })),
+  "Football",
+  0,
+);
+assert(!tie.reports[0].lineup.some((p) => p.star));
+assert.equal(
+  summary([4, 5, 6, 7, 8, 9].map((rating) => ({ rating }))).improved,
+  3,
+);
 const profiles = [
   "Football",
   "Cricket",
@@ -245,13 +263,53 @@ try {
   assert.equal((await reminders()).length, 1);
   await transaction((q) => q.save("matches", old, reminderGame));
   for (const game of games) {
-    await act(manager, "score", { game, a: 2, b: 1 });
+    const scorer = await transaction((q) =>
+      q.one(
+        "select id from bookings where game=$1 and identity_id=$2",
+        game,
+        players[0].id,
+      ),
+    );
+    await act(manager, "score", {
+      game,
+      a: 2,
+      b: 1,
+      goals: game === games[0] ? { [scorer.id]: 2 } : {},
+    });
     const request = { game, version: await version(game) };
     await assert.rejects(act(manager, "ranking.verify", request));
     await act(admin, "ranking.verify", request);
     await assert.rejects(act(admin, "ranking.verify", request));
   }
   const data = await get();
+  assert.equal(data.reports.length, 6);
+  assert.equal(data.reports.at(-1).lineup.length, 3);
+  const mine = data.players.find((p) => p.mine).history;
+  assert.equal(summary(mine).awards, 1);
+  assert.equal(summary(mine).average, 7.5);
+  assert.equal(mine.at(-1).rating, 10);
+  assert(
+    data.badges.some((b) => b.title === "Perfect 10" && b.game === games[0]),
+  );
+  assert(
+    data.reports.every((m) =>
+      m.lineup.every((p) => p.name === "You" || p.name.startsWith("Player ")),
+    ),
+  );
+  assert.equal(
+    headToHead(mine, data.players.find((p) => p.losses === 6).history).length,
+    6,
+  );
+  assert.equal(
+    headToHead(mine, data.players.find((p) => !p.mine && p.wins === 6).history)
+      .length,
+    0,
+  );
+  assert(
+    data.players
+      .filter((p) => !p.mine)
+      .every((p) => p.history.every((x) => !x.game)),
+  );
   assert.equal((await reminders()).length, 0);
   const milestones = (await readInbox()).notes.filter(
     (n) => n.topic === "Progress",
@@ -288,6 +346,7 @@ try {
   );
   assert.equal(switched.me.progress.tier, "Beginner");
   assert.equal(switched.rankings.career.played, 0);
+  assert.deepEqual(switched.rankings.reports, []);
   assert(!switched.notes.some((n) => n.message.includes("Promoted")));
   assert.equal(
     milestones.filter((n) => n.message.includes("Promoted to Amateur")).length,
@@ -339,6 +398,8 @@ try {
       ),
     );
   const appeal = (await current()).id;
+  assert(!(await get()).badges.some((b) => b.title === "Perfect 10"));
+  assert(!(await get()).reports.some((r) => r.game === game));
   assert.equal((await get()).progress.played, 5);
   await assert.rejects(
     act(participant(1), "appeal.open", request),

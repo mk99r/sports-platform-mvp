@@ -29,6 +29,11 @@ export async function inbox(all, me, identity, ranking) {
     const milestones = progress.awards
       .filter((a) => a.proof)
       .map((a) => ["award:" + a.name, "Achievement earned · " + a.name]);
+    for (const badge of ranking.badges)
+      milestones.push([
+        "badge:" + badge.title,
+        "Badge earned · " + badge.title,
+      ]);
     const xp = Math.floor(me.progress.points / 25) * 25;
     if (xp) milestones.push(["xp:" + xp, xp + " XP milestone reached"]);
     for (const [key, text] of milestones)

@@ -1,3 +1,4 @@
+import { analyze, badges } from "./analytics.mjs";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 test("verified leaderboard calculations and evidence", () => {
@@ -482,6 +483,15 @@ test("five sports and read-only player tier", async ({ page }) => {
       await img.decode();
     });
   await page.screenshot({ path: "test-results/football-board.png" });
+  await click("Compare");
+  await expect(page.locator(".versus")).toContainText("G/A");
+  const chart = page.locator(".analysisBox svg[role=img]");
+  await chart.scrollIntoViewIfNeeded();
+  expect((await chart.boundingBox()).height).toBeGreaterThan(140);
+  await page.screenshot({ path: "test-results/comparison.png" });
+  await click("Leaders");
+  await page.locator(".analysisBox select").selectOption("stat1");
+  await expect(page.locator(".analysisBox .dataRow").first()).toBeVisible();
   await click("Open profile");
   await page.locator(".editProfile summary").click();
   await expect(
@@ -836,6 +846,65 @@ test("season from registration to published league standings", async ({
   await expect(
     player.getByText("Both games confirmed by replay"),
   ).toBeVisible();
+  // Render a verified historical projection in this browser only. The scheduled
+  // fixture above is still in the future and must not be verified on the server.
+  const snapshot = await api(player, "state");
+  const source = {
+    game,
+    season,
+    season_name: "Winter",
+    competition: "RAK Singles",
+    starts: Date.now() - 86400000,
+    a: 2,
+    b: 0,
+    size: 1,
+  };
+  const { reports, histories } = analyze(
+    [
+      {
+        ...source,
+        identity: "me",
+        side: "A",
+        outcome: "Win",
+        details: { smashes: 6, netWinners: 3, aces: 1 },
+      },
+      {
+        ...source,
+        identity: "peer",
+        side: "B",
+        outcome: "Loss",
+        details: { smashes: 1, netWinners: 0, aces: 1 },
+      },
+    ],
+    "Badminton",
+    "me",
+  );
+  const history = histories.get("me");
+  snapshot.rankings.reports = reports;
+  snapshot.rankings.badges = badges(history, "Badminton");
+  snapshot.rankings.players = [
+    { mine: true, history, rank: 1, played: 1, wins: 1 },
+  ];
+  snapshot.results.find((r) => r.game === game).ranking_verified_at =
+    new Date().toISOString();
+  await player.route("**/api", (route) =>
+    route.request().postDataJSON().action === "state"
+      ? route.fulfill({ json: snapshot })
+      : route.continue(),
+  );
+  await player.addInitScript(() =>
+    Object.defineProperty(navigator, "canShare", { value: () => false }),
+  );
+  await player.goto("/#Profile");
+  await player.reload();
+  await expect(player.locator(".statTiles")).toContainText("100%");
+  await player.locator(".analysisBox button.dataRow").first().click();
+  await expect(player.getByText(/Player of the Match · You/)).toBeVisible();
+  await player.locator(".analysisBox").scrollIntoViewIfNeeded();
+  await player.screenshot({ path: "test-results/match-report.png" });
+  const save = player.waitForEvent("download");
+  await click(player, "Share or save scorecard");
+  await (await save).saveAs("test-results/scorecard.png");
   await player.close();
   await peer.close();
 });

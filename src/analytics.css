@@ -1,0 +1,155 @@
+.athlete .analysisBox {
+  margin: 12px 0;
+  padding: 16px;
+  background: linear-gradient(145deg, #0e233a, #061121);
+  border: 1px solid #213c56;
+  border-radius: 18px;
+  color: #eff6ff;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.analysisBox h3,
+.analysisBox h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 16px;
+}
+.analysisBox h3 {
+  margin-top: 0;
+  font-size: 18px;
+}
+.analysisBox p,
+.analysisBox small,
+.analysisBox label {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #bfd0e5;
+}
+.analysisBox small {
+  display: block;
+  margin-top: 4px;
+}
+.analysisBox details {
+  margin: 12px 0;
+}
+.analysisBox summary {
+  color: #32dfed;
+  cursor: pointer;
+}
+.analysisBox select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 10px;
+  font-size: 14px;
+}
+.analysisBox svg[role="img"] {
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  margin: auto;
+  display: block;
+}
+.analysisBox .dataRow,
+.analysisBox .scoreStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  border-top: 1px solid #203953;
+  border-radius: 0;
+  background: transparent;
+  width: 100%;
+  padding: 12px 0;
+  font-size: 14px;
+  text-align: left;
+}
+.analysisBox .dataRow b,
+.analysisBox .scoreStrip b {
+  color: #31e4ef;
+  white-space: nowrap;
+}
+.analysisBox .dataRow b svg {
+  vertical-align: middle;
+  width: 15px;
+}
+.analysisBox .scoreStrip b {
+  font-size: 26px;
+}
+.analysisBox .statTiles,
+.analysisBox .versus > div,
+.analysisBox .compareSelect {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+.analysisBox .statTiles > div {
+  background: #0d263e;
+  border-radius: 12px;
+  padding: 10px 2px;
+  font-size: 12px;
+}
+.analysisBox .statTiles b {
+  display: block;
+  font-size: 20px;
+  margin-bottom: 4px;
+  color: #2bddec;
+}
+.analysisBox .formChip {
+  display: inline-block;
+  background: #425770;
+  border-radius: 6px;
+  padding: 4px 7px;
+  margin-left: 4px;
+  color: white;
+}
+.analysisBox .formChip.Win {
+  background: #006753;
+}
+.analysisBox .formChip.Loss {
+  background: #973f49;
+}
+.analysisBox .earnedBadge,
+.analysisBox .matchStar {
+  color: #ffcf86;
+  font-size: 13px;
+}
+.analysisBox .earnedBadge {
+  margin: 3px;
+  padding: 8px 10px;
+  background: #162536;
+}
+.analysisBox .compareSelect {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: left;
+}
+.analysisBox .compareSelect label {
+  min-width: 0;
+}
+.analysisBox .versus > div {
+  padding: 9px 0;
+  border-top: 1px solid #233954;
+  font-size: 13px;
+}
+.analysisBox .versus b:first-child,
+.analysisBox .compareSelect label:first-child {
+  color: #18e4ed;
+}
+.analysisBox .versus b:last-child,
+.analysisBox .compareSelect label:last-child {
+  color: #ffc369;
+}
+.athlete .analysisBox .boardSwitch button[aria-pressed="true"] {
+  background: #21e4ee;
+  color: #041320;
+}
+.athlete .analysisBox .boardSwitch button[aria-pressed="false"] {
+  background: #11253b;
+  color: #e5efff;
+}

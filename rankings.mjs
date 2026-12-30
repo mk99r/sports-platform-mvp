@@ -1,12 +1,13 @@
 // Rebuild from the authoritative competition result and confirmed lineup on each read.
 // v1: the outcome belongs to the side. Individual credit additionally needs check-in.
 import { career, thresholds, levels } from "./progression.mjs";
+import { analyze, badges } from "./analytics.mjs";
 import { leaderboard, samples } from "./players.mjs";
 const policy = Object.freeze({ version: 1, days: 90, minimum: 5 });
 const rowsSQL = `
 select m.id game,m.starts,m.ends,m.sport_id sport,m.format,c.side_size size,
  s.id season,s.name season_name,s.rules,co.name competition,
- r.ranking_verified_at verified,r.a,r.b,r.decider,
+ r.ranking_verified_at verified,r.a,r.b,r.decider,r.explanation,i.share_roster,
  l.side,i.id identity,i.player_tier,ps.assists,ps.details,p.name,p.active and p.role='player' as active,ps.goals,
  e.club,e.applicant,e.partner,e.name entrant,coalesce(t.name,e.name) team,
  (s.status='Completed' and co.kind='Tournament' and not exists
@@ -231,6 +232,15 @@ export function projectRankings(rows, sport, identity, teams, now) {
   const cutoff = now - policy.days * 86400000;
   const clubs = new Set(teams.map((t) => t.id));
   const { verified, pending, careers } = eligible(rows, sport, identity, now);
+  const { histories, reports } = analyze(
+    verified.map((r) => ({
+      ...r,
+      display: shortName(r.name),
+      outcome: result(r).outcome,
+    })),
+    sport.name,
+    identity,
+  );
   const people = [];
   for (const [id, entries] of group(verified, (r) => r.identity)) {
     const first = entries[0];
@@ -238,6 +248,7 @@ export function projectRankings(rows, sport, identity, teams, now) {
     people.push({
       name: shortName(first.name),
       mine: id === identity,
+      history: histories.get(id),
       ...careers.get(id),
     });
   }
@@ -276,6 +287,8 @@ export function projectRankings(rows, sport, identity, teams, now) {
     career:
       careers.get(identity) ?? career([], sport.records_goals, sport.name),
     thresholds,
+    reports,
+    badges: badges(histories.get(identity) || [], sport.name),
     players: leaderboard(people, sport.records_goals),
     demo: !process.env.DATABASE_URL
       ? leaderboard(samples(sport.name), sport.records_goals)
