@@ -10,6 +10,7 @@ import {
   validateResult,
 } from "./competitions.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
+import { inbox, inboxAction, seasonNews } from "./notifications.mjs";
 import { rankings } from "./rankings.mjs";
 import { progression, earnedStats } from "./progression.mjs";
 import { z } from "zod";
@@ -36,7 +37,7 @@ export async function operate(
     player = me.role === "player";
   const identity = player
     ? await one(
-        "select i.id,i.sport,i.position,i.is_primary,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
+        "select i.id,i.sport,i.position,i.is_primary,i.muted_topics,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
         me.id,
         session.active_identity,
       )
@@ -179,15 +180,16 @@ export async function operate(
         delete g.creator;
         delete g.referee;
       }
+    const ranking = identity
+      ? await rankings({ one, all }, identity, me.teams)
+      : null;
     return {
       me,
       settings: admin ? settings : { brand: settings.brand },
       games,
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
-      rankings: identity
-        ? await rankings({ one, all }, identity, me.teams)
-        : null,
+      rankings: ranking,
       bookings,
       roster,
       users,
@@ -260,16 +262,21 @@ export async function operate(
         ids,
         ...(admin || manager ? [] : [me.id]),
       ),
-      notes: await all(
-        "select * from notifications where player=$1 and (identity_id is null or identity_id=$2) order by created_at desc limit 50",
-        me.id,
-        identity?.id || null,
-      ),
+      ...(await inbox(all, me, identity, ranking)),
     };
   }
   const parse = (shape) => z.object(shape).parse(d);
-  const notify = (player, message) =>
-    player && save("notifications", { player, message });
+  if (action?.startsWith?.("inbox."))
+    return inboxAction({ all, one, check }, me, identity, action, d);
+  const notify = (player, message, booking, topic = "Bookings") =>
+    player &&
+    save("notifications", {
+      player,
+      message,
+      topic,
+      identity_id: booking?.identity_id || null,
+      game: booking?.game || null,
+    });
   const audit = (target) =>
     save("audit_logs", {
       actor: me.id,
@@ -627,12 +634,18 @@ export async function operate(
             data.status === "Open"),
         "Cannot change price, hide bookings or reduce below attendance",
       );
+      await all(
+        "update notifications set expires_at=now() where game=$1 and topic='Reminders' and expires_at>now() and expires_at<>$2",
+        old.id,
+        starts,
+      );
       for (const b of list)
         await notify(
           b.player,
           data.format +
             " schedule updated • " +
             starts.toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
+          b,
         );
     }
     const g = await save(
@@ -767,6 +780,8 @@ export async function operate(
         await notify(
           x.player,
           g.sport + " · Score " + decision.toLowerCase() + " · " + label,
+          x,
+          "Results",
         );
   };
   if (action === "appeal.open" || action === "appeal.uphold") {
@@ -873,6 +888,8 @@ export async function operate(
       await save("notifications", {
         player: x.player,
         identity_id: x.identity_id,
+        game: g.id,
+        topic: "Results",
         message:
           (verify ? "Verified for rankings" : "Ranking credit withdrawn") +
           " · " +
@@ -1035,6 +1052,7 @@ export async function operate(
       (waiting ? "Waitlisted" : "Booking confirmed • Test payment") +
         " • " +
         label,
+      booking,
     );
     await audit(booking.id);
     return { id: booking.id };
@@ -1050,7 +1068,12 @@ export async function operate(
       });
       await save("payments", { status }, item.receipt);
     }
-    await notify(item.player, "Booking cancelled • " + label);
+    await all(
+      "update notifications set expires_at=now() where game=$1 and player=$2 and topic='Reminders' and expires_at>now()",
+      g.id,
+      item.player,
+    );
+    await notify(item.player, "Booking cancelled • " + label, item);
   };
   if (action === "leave") {
     check(
@@ -1069,7 +1092,7 @@ export async function operate(
         );
       else await all("delete from challenge_lineup where booking=$1", b.id);
       await all(
-        "insert into notifications(player,identity_id,message) select m.player,m.identity_id,$2 from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.role='Captain' and m.left_at is null",
+        "insert into notifications(player,identity_id,message,topic) select m.player,m.identity_id,$2,'Challenges' from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.role='Captain' and m.left_at is null",
         g.challenge,
         "Roster place reopened · " + g.format,
       );
@@ -1078,7 +1101,7 @@ export async function operate(
       if (g.status === "Confirmed" && active.length <= g.minimum)
         await save("matches", { status: "Open" }, g.id);
       for (const w of list.filter((x) => x.status === "Waiting"))
-        await notify(w.player, "Spot available • " + label);
+        await notify(w.player, "Spot available • " + label, w);
     }
   } else if (action === "cancel") {
     check(owner);
@@ -1086,7 +1109,7 @@ export async function operate(
     await save("matches", { status: "Cancelled" }, g.id);
     if (g.challenge)
       await all(
-        "insert into notifications(player,identity_id,message) select m.player,m.identity_id,$2 from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.left_at is null",
+        "insert into notifications(player,identity_id,message,topic) select m.player,m.identity_id,$2,'Challenges' from challenges c join club_members m on m.club in (c.host,c.guest) where c.id=$1 and m.left_at is null",
         g.challenge,
         "Team fixture cancelled · " + g.format,
       );
@@ -1185,6 +1208,8 @@ export async function operate(
       await notify(
         x.player,
         "Result published • " + score.a + " – " + score.b + " • " + label,
+        x,
+        "Results",
       );
     }
     check(
@@ -1208,6 +1233,21 @@ export async function operate(
       revision?.id,
     );
     await save("matches", { status: "Completed" }, g.id);
+    await all(
+      "update notifications set expires_at=now() where game=$1 and topic='Reminders' and expires_at>now()",
+      g.id,
+    );
+    if (g.fixture)
+      await seasonNews(
+        all,
+        g.season_id,
+        g.competition +
+          (revision ? " · Corrected result" : " · New result") +
+          " · " +
+          (g.competition_kind === "League"
+            ? "Standings updated"
+            : "Draw updated"),
+      );
   } else check(false);
   await audit({ game: g.id, booking: b?.id, status: d.status, side: d.side });
   return {};

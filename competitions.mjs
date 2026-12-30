@@ -59,6 +59,7 @@ export function validateResult(g, score, d, check) {
     }
   }
 }
+import { seasonNews } from "./notifications.mjs";
 const seasonsSQL = `select s.id,s.name,s.competition,s.first_day::text,s.last_day::text,s.rules,s.status,
  c.sport,c.kind,c.side_size,c.name title,t.name sport_name from seasons s join competitions c on c.id=s.competition join sports t on t.id=c.sport`;
 const fixturesSQL = `select f.*,a.name home_name,b.name away_name,x.id proposal,x.starts,x.ends,x.venue,v.name venue_name,x.price,m.id game,
@@ -194,7 +195,7 @@ async function draw(save, s, entries, round = 1) {
 }
 async function notify(all, identities, message) {
   await all(
-    "insert into notifications(player,identity_id,message) select player,id,$2 from sport_identities where id=any($1::uuid[])",
+    "insert into notifications(player,identity_id,message,topic) select player,id,$2,'Competitions' from sport_identities where id=any($1::uuid[])",
     identities,
     message,
   );
@@ -397,6 +398,7 @@ export async function competitionAction(
         approved.map((e) => e.id),
       );
       await save("seasons", { status: "Active" }, s.id);
+      await seasonNews(all, s.id, label + " · Fixtures published");
     }
   } else {
     check(admin && s.status === "Active");
@@ -417,6 +419,14 @@ export async function competitionAction(
       if (s.kind === "League" || last.length === 1)
         await save("seasons", { status: "Completed" }, s.id);
       else await draw(save, s, last.map(winner), round + 1);
+      await seasonNews(
+        all,
+        s.id,
+        label +
+          (s.kind === "League" || last.length === 1
+            ? " · Final standings published"
+            : " · Next round drawn"),
+      );
     } else {
       check(action === "competition.assign");
       const f = fixtures.find((f) => f.id === d.fixture);

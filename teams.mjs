@@ -80,7 +80,7 @@ export async function manageTeam(
   const notify = async (target, text) => {
     if (target)
       await all(
-        "insert into notifications(player,identity_id,message) select player,id,$2 from sport_identities where id=$1",
+        "insert into notifications(player,identity_id,message,topic) select player,id,$2,'Teams' from sport_identities where id=$1",
         target,
         club.name + " · " + text,
       );

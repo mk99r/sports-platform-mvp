@@ -172,6 +172,11 @@ export function Operations({ db, sign, run, busy, toast }) {
           <section key={n.id}>
             {n.message}
             <small> {day(n.created_at)}</small>
+            {!n.read_at && (
+              <button onClick={() => run("inbox.read", { ids: [n.id] })}>
+                Mark read
+              </button>
+            )}
           </section>
         ))
       ) : (
@@ -769,6 +774,9 @@ export function Operations({ db, sign, run, busy, toast }) {
               }}
             >
               <Bell />
+              {notes.some((n) => !n.read_at) && (
+                <sup>{notes.filter((n) => !n.read_at).length}</sup>
+              )}
             </button>
             <button
               className="avatar"

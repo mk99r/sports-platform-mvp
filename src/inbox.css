@@ -1,0 +1,47 @@
+.inboxFeed {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.inboxFeed section {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inboxFeed .fresh {
+  border-left: 3px solid #15dce9;
+}
+.inboxFeed .seen {
+  background: #091322;
+}
+.inboxFeed small b {
+  color: #36e6ef;
+  margin-left: auto;
+}
+.inboxFeed section small,
+.inboxTabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.inboxTabs button {
+  font-size: 13px;
+  padding: 9px 12px;
+  min-height: 38px;
+  border-radius: 22px;
+}
+.inboxTabs button[aria-pressed="true"] {
+  background: #21dfeb;
+  color: #031426;
+}
+.inboxFeed summary {
+  cursor: pointer;
+}
+.inboxFeed section p {
+  line-height: 1.5;
+}
+.inboxFeed svg {
+  width: 17px;
+  height: 17px;
+}

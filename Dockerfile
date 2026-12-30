@@ -11,7 +11,7 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY db.mjs rankings.mjs competitions.mjs challenges.mjs teams.mjs engine.mjs progression.mjs friendlies.mjs server.mjs ./
+COPY db.mjs notifications.mjs rankings.mjs competitions.mjs challenges.mjs teams.mjs engine.mjs progression.mjs friendlies.mjs server.mjs ./
 ENV NODE_ENV=production PORT=4173
 EXPOSE 4173
 USER node

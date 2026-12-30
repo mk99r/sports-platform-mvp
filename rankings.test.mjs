@@ -138,6 +138,27 @@ try {
           )
         ).updated_at,
     );
+  const readInbox = () =>
+    act({ id: players[0].player, role: "player" }, "state", {});
+  const reminderGame = games[0];
+  const old = await transaction((q) =>
+    q.one("select starts,ends,deadline from matches where id=$1", reminderGame),
+  );
+  const soon = new Date(Date.now() + 3600000);
+  await transaction((q) =>
+    q.save(
+      "matches",
+      { starts: soon, ends: new Date(+soon + 3600000), deadline: soon },
+      reminderGame,
+    ),
+  );
+  const reminders = async () =>
+    (await readInbox()).notes.filter(
+      (n) => n.game === reminderGame && n.topic === "Reminders",
+    );
+  assert.equal((await reminders()).length, 1);
+  assert.equal((await reminders()).length, 1);
+  await transaction((q) => q.save("matches", old, reminderGame));
   for (const game of games) {
     await act(manager, "score", { game, a: 2, b: 1 });
     const request = { game, version: await version(game) };
@@ -146,6 +167,19 @@ try {
     await assert.rejects(act(admin, "ranking.verify", request));
   }
   const data = await get();
+  assert.equal((await reminders()).length, 0);
+  const milestones = (await readInbox()).notes.filter(
+    (n) => n.topic === "Progress",
+  );
+  assert.equal(milestones.filter((n) => n.message.includes("Debut")).length, 1);
+  assert(milestones.some((n) => n.message.includes("level 2")));
+  assert(milestones.every((n) => n.identity_id === players[0].id));
+  assert(
+    (await readInbox()).notes.some(
+      (n) =>
+        n.topic === "Competitions" && n.message.includes("Standings updated"),
+    ),
+  );
   const board = data.boards.find((b) => b.size === 5 && !b.season);
   assert.equal(data.progress.played, 6);
   assert.equal(data.progress.level, 2);

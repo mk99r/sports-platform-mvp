@@ -295,6 +295,12 @@ const guest = await casualPlayer("join", {
   participation: "identity",
 });
 const regular = await winner("join", { game: mixed, price: 30 });
+const bookingUpdate = (await winner("state")).notes.find(
+  (n) => n.game === mixed && n.topic === "Bookings",
+);
+assert(bookingUpdate.identity_id);
+await casualPlayer("inbox.read", { ids: [bookingUpdate.id] }, true);
+await winner("inbox.preferences", { muted: ["Results"] });
 await casualPlayer("identity.switch", { identity: identity.identity.id }, true);
 await casualPlayer("identity.add", { sport: football });
 await casualPlayer("identity.add", { sport: football }, true);
@@ -328,6 +334,13 @@ await s("check", { game: mixed, booking: guest.id, side: "A" });
 await s("check", { game: mixed, booking: regular.id, side: "B" });
 await m("score", { game: mixed, a: 1, b: 0, goals: { [guest.id]: 1 } });
 const after = await casualPlayer("state");
+assert(
+  after.notes.some(
+    (n) => n.game === mixed && n.topic === "Results" && !n.identity_id,
+  ),
+);
+await winner("inbox.read", { ids: [bookingUpdate.id] }, true);
+assert(!(await winner("state")).notes.some((n) => n.game === mixed));
 assert.equal(after.stats.length, 0);
 assert.equal(after.me.progress.points, 0);
 assert.equal(after.bookings[0].participation, "casual");
@@ -338,6 +351,16 @@ assert.equal(after.me.position, "Keeper");
 assert.equal((await winner("state")).stats.length, 0);
 assert.equal((await winner("state")).me.progress.points, 0);
 await winner("identity.switch", { identity: original.id });
+const footballInbox = await winner("state");
+assert(
+  !footballInbox.notes.some((n) => n.game === mixed && n.topic === "Results"),
+);
+assert(footballInbox.notes.some((n) => n.topic === "Progress"));
+await winner("inbox.read", { ids: [bookingUpdate.id] });
+assert(
+  (await winner("state")).notes.find((n) => n.id === bookingUpdate.id).read_at,
+);
+await winner("inbox.preferences", { muted: [] });
 assert.equal((await winner("state")).me.progress.points, 40);
 assert.equal((await winner("state")).stats.length, 3);
 await winner("identity.switch", { identity: secondId.id });

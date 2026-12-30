@@ -11,13 +11,13 @@ import {
 import { TeamInbox } from "./TeamTools";
 import { Home } from "./Home";
 import { Venues } from "./Hub";
-import { Logo, Empty } from "./ui";
+import { Logo } from "./ui";
 import { Rankings } from "./Rankings";
 import { Competitions } from "./Competitions";
 import { Profile } from "./Profile";
 import { Play, GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
-import { day } from "./domain";
+import { Inbox } from "./Inbox";
 const tabs = {
   Home: House,
   Play: Search,
@@ -52,7 +52,7 @@ export function Player({
   refresh,
   finishSetup,
 }) {
-  const { me, notes, settings, games, bookings } = db;
+  const { me, counts, settings, games, bookings } = db;
   const [{ view, id }, setRoute] = useState(() =>
     setup ? { view: "Profile" } : route(),
   );
@@ -96,6 +96,15 @@ export function Player({
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [view, id]);
+  useEffect(() => {
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [refresh]);
+  const unread = counts.reduce((sum, c) => sum + c.total, 0);
   const pending =
     db.challenges.filter(
       (c) =>
@@ -126,7 +135,7 @@ export function Player({
           }}
         >
           <Bell fill="currentColor" />
-          {pending > 0 && <sup>{pending}</sup>}
+          {unread > 0 && <sup>{unread > 99 ? "99+" : unread}</sup>}
         </button>
         <button
           aria-label="Open profile"
@@ -240,27 +249,29 @@ export function Player({
             )}
             {view === "Notifications" && (
               <>
-                <TeamInbox db={db} run={run} />
-                {pending > 0 && (
-                  <button onClick={() => go("Profile")}>
-                    Manage {me.identity.name} teams & challenges
-                  </button>
-                )}
-                {upcoming
-                  .filter((g) => Date.parse(g.starts) < Date.now() + 86400000)
-                  .map((g) => (
-                    <GameRow key={g.id} g={g} open={open} label="Up next" />
-                  ))}
-                {notes.length ? (
-                  notes.map((n) => (
-                    <section key={n.id}>
-                      <small>{day(n.created_at)}</small>
-                      <p>{n.message}</p>
-                    </section>
-                  ))
-                ) : (
-                  <Empty>Your booking updates will appear here.</Empty>
-                )}
+                <Inbox db={db} run={run} go={go}>
+                  <TeamInbox db={db} run={run} />
+                  {pending > 0 && (
+                    <button onClick={() => go("Profile")}>
+                      Manage {me.identity.name} teams & challenges
+                    </button>
+                  )}
+                  {upcoming
+                    .filter(
+                      (g) =>
+                        bookings.some(
+                          (b) =>
+                            b.game === g.id &&
+                            b.identity_id === me.identity.id &&
+                            b.status === "Confirmed",
+                        ) &&
+                        !me.identity.muted_topics.includes("Reminders") &&
+                        Date.parse(g.starts) < Date.now() + 86400000,
+                    )
+                    .map((g) => (
+                      <GameRow key={g.id} g={g} open={open} label="Up next" />
+                    ))}
+                </Inbox>
               </>
             )}
           </>

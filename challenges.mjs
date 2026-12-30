@@ -2,11 +2,12 @@ import { z } from "zod";
 const id = z.uuid();
 const title = (c) =>
   c.host_name + " vs " + c.guest_name + " · " + c.side_size + "v" + c.side_size;
-async function tell(all, targets, message) {
+async function tell(all, targets, message, topic = "Challenges") {
   await all(
-    "insert into notifications(player,identity_id,message) select player,id,$2 from sport_identities where id=any($1::uuid[])",
+    "insert into notifications(player,identity_id,message,topic) select player,id,$2,$3 from sport_identities where id=any($1::uuid[])",
     targets,
     message,
+    topic,
   );
 }
 async function captains(all, c, check) {
@@ -270,7 +271,12 @@ export async function prepareFixture({ one, all, save, check }, me, d) {
       "Entrant has another fixture at that time.",
     );
     await save("challenges", { status: "Scheduled" }, c.id);
-    await tell(all, ids, "Confirm your place in Competitions · " + title(c));
+    await tell(
+      all,
+      ids,
+      "Confirm your place in Competitions · " + title(c),
+      "Competitions",
+    );
     return { ...c, people };
   }
   const targets = await captains(all, c, check);

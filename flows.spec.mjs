@@ -740,6 +740,15 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await player.screenshot({ path: "test-results/rankings.png" });
+  await click(player, "Notifications");
+  await expect(player.locator(".inboxFeed")).toContainText(
+    "Final standings published",
+  );
+  await player.screenshot({ path: "test-results/inbox.png" });
+  await click(player, "Mark all read");
+  await expect(player.locator(".inboxFeed .fresh")).toHaveCount(0);
+  await click(player, "Unread only");
+  await expect(player.getByText("You're all caught up.")).toBeVisible();
   await player.goto("/#Details/" + game);
   await player.reload();
   await player.getByText("Appeal this score").click();
@@ -821,6 +830,20 @@ test("primary community and casual booking notice", async ({ page }) => {
   await page.locator(".matchStrip").first().click();
   await click("Switch to Tennis");
   await expect(page.locator(".casualNotice")).toHaveCount(0);
+  await click("Notifications");
+  await page.getByText("Tennis notification preferences").click();
+  await page.getByLabel("Reminders", { exact: true }).uncheck();
+  await click("Save preferences");
+  await expect(page.getByText("Preferences saved")).toBeVisible();
+  await page
+    .locator(".inboxTabs button")
+    .filter({ hasText: "Badminton" })
+    .click();
+  await page.getByText("Badminton notification preferences").click();
+  await expect(page.getByLabel("Reminders", { exact: true })).toBeChecked();
+  await page.locator(".inboxTabs button").filter({ hasText: "Tennis" }).click();
+  await page.getByText("Tennis notification preferences").click();
+  await expect(page.getByLabel("Reminders", { exact: true })).not.toBeChecked();
   await click("Home");
   await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
     "Tennis",
