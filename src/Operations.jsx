@@ -276,7 +276,18 @@ export function Operations({ db, sign, run, busy, toast }) {
                         ),
                     ) + "%",
                   "Total bookings": bookings.length,
-                  "Gross receipts": money(sum(paid, "amount")),
+                  "Manual receipts": money(
+                    sum(
+                      paid.filter((b) => b.method === "Manual"),
+                      "amount",
+                    ),
+                  ),
+                  "Test payments": money(
+                    sum(
+                      paid.filter((b) => b.method === "Test"),
+                      "amount",
+                    ),
+                  ),
                 }
           }
         />
@@ -640,12 +651,15 @@ export function Operations({ db, sign, run, busy, toast }) {
     const filtered = tx.filter(
       (x) =>
         (!filters.date || date(x.created_at) === filters.date) &&
-        (!filters.facility || game(x.game).facility === filters.facility),
+        (!filters.facility || game(x.game).facility === filters.facility) &&
+        (!filters.sport || game(x.game).sport_id === filters.sport) &&
+        (!filters.method || x.method === filters.method) &&
+        (!filters.payment || x.payment === filters.payment),
     );
     const receipts = filtered.filter((x) => x.payment === "Paid");
     function download() {
       const csv = [
-        "Booking,Date,Facility ID,Method,Status,AED,Fee",
+        "Booking,Date,Facility ID,Method,Status,AED,Fee,Sport ID,Receipt ID",
         ...filtered.map((x) =>
           [
             x.id,
@@ -655,6 +669,8 @@ export function Operations({ db, sign, run, busy, toast }) {
             x.payment,
             x.amount,
             x.commission,
+            game(x.game).sport_id,
+            x.receipt,
           ].join(","),
         ),
       ].join("\n");
@@ -673,11 +689,38 @@ export function Operations({ db, sign, run, busy, toast }) {
         <div className="controls">
           {filter("date", "Date", null, "date")}
           {filter("facility", "Facility", options(facilities))}
+          {filter("sport", "Sport", options(sports))}
+          {filter("method", "Payment method", ["Manual", "Test"])}
+          {filter("payment", "Payment status", [
+            "Pending",
+            "Paid",
+            "Failed",
+            "Refund pending",
+            "Refunded",
+          ])}
           <button onClick={download}>Export CSV</button>
         </div>
         <Metrics
           values={{
             Receipts: money(sum(receipts, "amount")),
+            "Manual receipts": money(
+              sum(
+                receipts.filter((x) => x.method === "Manual"),
+                "amount",
+              ),
+            ),
+            "Test payments": money(
+              sum(
+                receipts.filter((x) => x.method === "Test"),
+                "amount",
+              ),
+            ),
+            "Refunds due": money(
+              sum(
+                filtered.filter((x) => x.payment === "Refund pending"),
+                "amount",
+              ),
+            ),
             Matches: money(
               sum(
                 receipts.filter((x) => game(x.game).kind === "Match"),
@@ -704,7 +747,8 @@ export function Operations({ db, sign, run, busy, toast }) {
             <b>
               {x.name || x.customer}
               <small>
-                {day(x.created_at)} · {game(x.game).pitch}
+                {day(x.created_at)} · {game(x.game).sport} ·{" "}
+                {game(x.game).pitch}
               </small>
             </b>
             {x.method} · {x.payment} · {money(x.amount)}

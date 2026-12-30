@@ -1,9 +1,30 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 async function api(action, data) {
-  const res = await fetch("/api", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, action }),
+  const retryable = [
+    "join",
+    "wait",
+    "leave",
+    "refund",
+    "paid",
+    "cancel",
+    "score",
+    "correct",
+    "appeal.open",
+    "appeal.uphold",
+    "competition.advance",
+    "ranking.verify",
+    "ranking.withdraw",
+  ].includes(action);
+  const requestId = retryable ? crypto.randomUUID() : undefined;
+  const send = () =>
+    fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...data, action, requestId }),
+    });
+  const res = await send().catch((error) => {
+    if (retryable) return send();
+    throw error;
   });
   const json = await res.json();
   if (!res.ok) throw Object.assign(Error(json.error), { rejected: true });

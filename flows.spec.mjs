@@ -124,6 +124,9 @@ test("mobile player and venue operations", async ({ page }) => {
   await see("18:00 · Doubles");
   await click("Finance");
   await see("Export CSV");
+  await page.locator("[name=method]").selectOption("Manual");
+  await page.locator("[name=payment]").selectOption("Refund pending");
+  await expect(page.getByText("Refunds due", { exact: true })).toBeVisible();
   await width();
 });
 
@@ -711,6 +714,7 @@ test("season from registration to published league standings", async ({
   await player.goto("/#Competitions");
   await player.reload();
   await title(player).click();
+  await player.getByLabel("Season status").selectOption("Archive");
   await expect(player.locator(".seasonTable")).toContainText("Final standings");
   expect((await view()).table.map((r) => [r.name, r.points])).toEqual([
     ["Robin", 1],

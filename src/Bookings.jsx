@@ -196,7 +196,10 @@ export function Detail({ db, g, go, back, run, busy }) {
             {roster
               .filter((x) => x.game === g.id)
               .map((x) => x.name)
-              .join(" · ") || "No players registered yet"}
+              .join(" · ") ||
+              (g.count
+                ? "Only confirmed participants who share their first name appear here."
+                : "No players registered yet")}
           </p>
           {result && g.fixture && (
             <p>

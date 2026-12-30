@@ -294,7 +294,17 @@ const guest = await casualPlayer("join", {
   identity_id: identity.identity.id,
   participation: "identity",
 });
-const regular = await winner("join", { game: mixed, price: 30 });
+const requestId = crypto.randomUUID();
+const regular = await winner("join", { game: mixed, price: 30, requestId });
+assert.deepEqual(
+  await winner("join", { game: mixed, price: 30, requestId }),
+  regular,
+);
+await winner("join", { game: mixed, price: 31, requestId }, true);
+assert(!(await winner("state")).roster.some((r) => r.game === mixed));
+await winner("roster.visibility", { visible: true });
+assert((await winner("state")).roster.some((r) => r.game === mixed));
+assert(!(await casualPlayer("state")).roster.some((r) => r.game === mixed));
 const bookingUpdate = (await winner("state")).notes.find(
   (n) => n.game === mixed && n.topic === "Bookings",
 );
@@ -328,6 +338,8 @@ await casualPlayer("identity.switch", { identity: added.id });
 const original = (await winner("state")).me.identity;
 await winner("identity.add", { sport: tennis });
 const secondId = (await winner("state")).me.identity;
+assert.equal(secondId.share_roster, false);
+assert(!(await winner("state")).roster.some((r) => r.game === mixed));
 assert.equal((await winner("state")).me.progress.points, 0);
 await m("status", { game: mixed, status: "Confirmed" });
 await s("check", { game: mixed, booking: guest.id, side: "A" });

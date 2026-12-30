@@ -92,6 +92,17 @@ export function Recruitment({ db, run }) {
         </label>
         <small>Share this code with a captain for a direct invitation.</small>
       </div>
+      <label className="visiblePlayer">
+        <input
+          type="checkbox"
+          checked={identity.share_roster}
+          onChange={(e) =>
+            run("roster.visibility", { visible: e.target.checked })
+          }
+        />
+        Show my first name to confirmed {identity.name} participants in my
+        matches
+      </label>
       <TeamInbox db={db} run={run} />
       <details>
         <summary>Find a team · {community.openings.length} recruiting</summary>

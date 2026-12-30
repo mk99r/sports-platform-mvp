@@ -37,7 +37,7 @@ export async function operate(
     player = me.role === "player";
   const identity = player
     ? await one(
-        "select i.id,i.sport,i.position,i.is_primary,i.muted_topics,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
+        "select i.id,i.sport,i.position,i.is_primary,i.muted_topics,i.share_roster,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
         me.id,
         session.active_identity,
       )
@@ -85,8 +85,9 @@ export async function operate(
     if (player || staff) for (const b of bookings) delete b.commission;
     const roster = player
       ? await all(
-          "select b.game,split_part(p.name,' ',1) as name from bookings b join profiles p on p.id=b.player where b.game=any($1::uuid[]) and b.status='Confirmed'",
+          "select b.game,split_part(p.name,' ',1) as name from bookings b join profiles p on p.id=b.player join sport_identities i on i.id=b.identity_id and i.player=b.player join matches m on m.id=b.game and m.sport_id=i.sport where b.game=any($1::uuid[]) and b.status='Confirmed' and b.participation='identity' and i.share_roster and exists(select 1 from bookings mine where mine.game=b.game and mine.identity_id=$2 and mine.status='Confirmed' and mine.participation='identity')",
           ids,
+          identity?.id || null,
         )
       : [];
     const users = admin
@@ -266,6 +267,15 @@ export async function operate(
     };
   }
   const parse = (shape) => z.object(shape).parse(d);
+  if (action === "roster.visibility") {
+    check(identity);
+    await save(
+      "sport_identities",
+      { share_roster: z.boolean().parse(d.visible) },
+      identity.id,
+    );
+    return {};
+  }
   if (action?.startsWith?.("inbox."))
     return inboxAction({ all, one, check }, me, identity, action, d);
   const notify = (player, message, booking, topic = "Bookings") =>
@@ -1028,6 +1038,10 @@ export async function operate(
         method: "Test",
         status: "Pending",
       });
+      check(
+        !process.env.DATABASE_URL || process.env.DEMO_MODE === "true",
+        "Simulated checkout is disabled on this server.",
+      );
       const result = await testGateway.authorize(payment, d.fail === true);
       await save(
         "payments",
@@ -1163,6 +1177,12 @@ export async function operate(
       (owner || (official && me.can_score)) &&
         g.kind === "Match" &&
         (revision || ["Confirmed", "In progress"].includes(g.status)),
+    );
+    check(
+      !process.env.DATABASE_URL ||
+        process.env.DEMO_MODE === "true" ||
+        +g.ends <= Date.now(),
+      "Wait until the scheduled end to publish the result.",
     );
     const score = parse({ a: num, b: num });
     validateResult(g, score, d, check);

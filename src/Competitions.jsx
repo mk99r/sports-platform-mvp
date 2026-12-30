@@ -265,6 +265,20 @@ function Fixture({ f, s, db, act, admin, open, run }) {
   );
 }
 export function Competitions({ db, run, open }) {
+  const [period, setPeriod] = useState("");
+  const [sport, setSport] = useState("");
+  const [search, setSearch] = useState("");
+  const seasons = db.seasons.filter(
+    (s) =>
+      (!period ||
+        (period === "Archive"
+          ? s.status === "Completed"
+          : s.status === period)) &&
+      (!sport || s.sport === sport) &&
+      (s.title + " " + s.name)
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
   const admin = db.me.role === "admin";
   return (
     <div className="seasonHub">
@@ -277,7 +291,43 @@ export function Competitions({ db, run, open }) {
         </p>
       )}
       {!db.seasons.length && <p>No seasons published yet.</p>}
-      {db.seasons.map((s) => {
+      {!!db.seasons.length && (
+        <div className="controls">
+          <Field
+            name="seasonSearch"
+            label="Search seasons"
+            type="search"
+            optional
+            current={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Field
+            name="period"
+            label="Season status"
+            optional
+            items={[
+              ["", "All seasons"],
+              "Registration",
+              "Active",
+              ["Archive", "Season archive"],
+            ]}
+            current={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          />
+          {admin && (
+            <Field
+              name="seasonSport"
+              label="Filter by sport"
+              optional
+              items={[["", "All sports"], ...options(db.sports)]}
+              current={sport}
+              onChange={(e) => setSport(e.target.value)}
+            />
+          )}
+        </div>
+      )}
+      {!!db.seasons.length && !seasons.length && <p>No matching seasons.</p>}
+      {seasons.map((s) => {
         const act = (action, data = {}) =>
           run(
             "competition." + action,

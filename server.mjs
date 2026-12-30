@@ -6,6 +6,7 @@ import {
   transaction,
   local,
   hash,
+  verifyPassword,
   digest,
   secret,
 } from "./db.mjs";
@@ -23,6 +24,16 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static("dist"), express.json({ limit: "450kb" }));
+setInterval(
+  () =>
+    transaction(async ({ all }) => {
+      await all("delete from sessions where expires<=now()");
+      await all(
+        "delete from command_receipts where created_at<now()-interval '7 days'",
+      );
+    }).catch(() => console.error("Session cleanup failed")),
+  3600000,
+).unref();
 const attempts = new Map();
 setInterval(() => attempts.clear(), 60000).unref();
 const check = (v, m = "Access denied") => {
@@ -38,7 +49,7 @@ app.post("/api", async (req, res) => {
             (process.env.ORIGIN || "http://localhost:" + port) ||
           (local && req.headers.origin === "http://127.0.0.1:" + port)),
     );
-    const { action, ...d } = req.body;
+    const { action, requestId, ...d } = req.body;
     const token = digest(
       req.headers.cookie?.match(/(?:^|; )sid=([a-f0-9]+)/)?.[1] || "",
     );
@@ -74,7 +85,7 @@ app.post("/api", async (req, res) => {
                 digest(d.code),
               )),
           );
-          await save("profiles", { password: hash(password) }, user.id);
+          await save("profiles", { password: await hash(password) }, user.id);
           await all("delete from sessions where player=$1", user.id);
           return {};
         }
@@ -82,13 +93,12 @@ app.post("/api", async (req, res) => {
           user = await save("profiles", {
             name: z.string().trim().min(2).max(80).parse(d.name),
             email,
-            password: hash(password),
+            password: await hash(password),
           });
           await createPrimary(q, user.id, z.uuid().parse(d.sport), check);
         } else
           check(
-            user?.active &&
-              hash(password, user.password.split(":")[0]) === user.password,
+            (await verifyPassword(password, user?.password)) && user?.active,
             "Invalid credentials or inactive account",
           );
         const value = secret();
@@ -131,10 +141,60 @@ app.post("/api", async (req, res) => {
         return {};
       }
       const { active_identity, session_id, ...account } = me;
-      return operate(q, account, action, d, check, {
-        active_identity,
-        session_id,
-      });
+      const execute = () =>
+        operate(q, account, action, d, check, { active_identity, session_id });
+      if (
+        !requestId ||
+        ![
+          "join",
+          "wait",
+          "leave",
+          "refund",
+          "paid",
+          "cancel",
+          "score",
+          "correct",
+          "appeal.open",
+          "appeal.uphold",
+          "competition.advance",
+          "ranking.verify",
+          "ranking.withdraw",
+        ].includes(action)
+      )
+        return execute();
+      const key = z.uuid().parse(requestId);
+      const fingerprint = digest(
+        JSON.stringify([account.role, account.venue, active_identity, d]),
+      );
+      const inserted = await one(
+        "insert into command_receipts(actor,action,request_id,fingerprint) values($1,$2,$3,$4) on conflict do nothing returning request_id",
+        account.id,
+        action,
+        key,
+        fingerprint,
+      );
+      if (!inserted) {
+        const prior = await one(
+          "select fingerprint,response from command_receipts where actor=$1 and action=$2 and request_id=$3",
+          account.id,
+          action,
+          key,
+        );
+        check(
+          prior?.fingerprint === fingerprint,
+          "Request changed. Reload before trying again.",
+        );
+        return prior.response;
+      }
+      const response = await execute();
+      await all(
+        "update command_receipts set response=$4 where actor=$1 and action=$2 and request_id=$3",
+        account.id,
+        action,
+        key,
+        JSON.stringify(response),
+      );
+      return response;
     });
     res.json(result);
   } catch (e) {

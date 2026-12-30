@@ -2,11 +2,19 @@ import { PGlite } from "@electric-sql/pglite";
 import { mkdirSync } from "node:fs";
 import pg from "pg";
 import { readFileSync } from "node:fs";
-import { randomBytes, scryptSync, createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { randomBytes, scrypt, createHash, timingSafeEqual } from "node:crypto";
 export const secret = () => randomBytes(32).toString("hex");
 export const digest = (s) => createHash("sha256").update(s).digest("hex");
-export function hash(p, s = secret()) {
-  return s + ":" + scryptSync(p, s, 64).toString("hex");
+const derive = promisify(scrypt);
+export async function hash(p, s = secret()) {
+  return s + ":" + (await derive(p, s, 64)).toString("hex");
+}
+export async function verifyPassword(p, stored) {
+  const [salt, encoded] = (stored || "").split(":");
+  const expected = Buffer.from(encoded || "", "hex");
+  const actual = await derive(p, salt || secret(), 64);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 export const local = !process.env.DATABASE_URL;
 if (local && process.env.NODE_ENV === "production")
@@ -87,7 +95,7 @@ if (
         role,
         name,
         email: (i < 4 ? role : "demo" + i) + "@playra.test",
-        password: hash("KickDemo!26"),
+        password: await hash("KickDemo!26"),
         sports: "Football",
       });
       if (i === 0 || i === 2)
@@ -429,6 +437,22 @@ if (local) {
     await c.exec(
       readFileSync("supabase/migrations/011_notifications.sql", "utf8"),
     );
+    await q.one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
+  await db.transaction(async (c) => {
+    const q = queries(c),
+      version = "012_pilot";
+    if (
+      await q.one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(readFileSync("supabase/migrations/012_pilot.sql", "utf8"));
     await q.one(
       "insert into schema_migrations(version) values ($1) returning version",
       version,
