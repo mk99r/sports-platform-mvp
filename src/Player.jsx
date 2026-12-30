@@ -20,14 +20,17 @@ import { Detail, Matches } from "./Bookings";
 import { Inbox } from "./Inbox";
 const tabs = {
   Home: House,
-  Competitions: Trophy,
+  Tournaments: Trophy,
   "My matches": CalendarDays,
   Venues: MapPin,
   Rankings: ChartNoAxesColumn,
 };
 const screens = [...Object.keys(tabs), "Notifications", "Details", "Profile"];
 function route() {
-  const [view, id] = location.hash.slice(1).split("/");
+  const [view, id] = location.hash
+    .slice(1)
+    .replace(/^Competitions(?=\/|$)/, "Tournaments")
+    .split("/");
   return {
     view: screens.includes(view?.replace("%20", " "))
       ? view.replace("%20", " ")
@@ -184,7 +187,7 @@ export function Player({
         ) : (
           <>
             {view !== "Details" && view !== "Profile" && <h1>{view}</h1>}
-            {view === "Competitions" && <Competitions {...props} />}
+            {view === "Tournaments" && <Competitions {...props} />}
             {view === "Rankings" && <Rankings {...props} refresh={refresh} />}
             {view === "Venues" && <Venues db={db} go={go} />}
 

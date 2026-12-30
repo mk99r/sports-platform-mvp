@@ -1,3 +1,4 @@
+import { fields, impact } from "./sportStats.mjs";
 import { levels, metrics, attained } from "./progression.mjs";
 // Column order matches the local portrait atlas. These are display fixtures only.
 const names = {
@@ -62,6 +63,25 @@ const names = {
     "Ismail Hassan",
   ],
 };
+function sampleStats(sport, played, k) {
+  const details = {};
+  let score = 0;
+  for (let m = 0; m < played; m++) {
+    const entry = {};
+    fields(sport).forEach(([key], i) => {
+      const max = {
+        Cricket: [48, 3, 2],
+        Basketball: [23, 9, 6],
+        Tennis: [6, 16, 4],
+        Badminton: [9, 6, 3],
+      }[sport][i];
+      entry[key] = (m * 7 + k * 5 + i * 3) % (max + 1);
+      details[key] = (details[key] || 0) + entry[key];
+    });
+    score += impact(sport, entry);
+  }
+  return { details, impact: score };
+}
 export function samples(sport) {
   const col = Object.keys(names).indexOf(sport);
   return (names[sport] || []).map((name, row) => {
@@ -73,6 +93,7 @@ export function samples(sport) {
       : 0;
     return {
       name,
+      ...sampleStats(sport, played, k),
       portrait: [col, row],
 
       played,

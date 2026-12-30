@@ -1,3 +1,4 @@
+import { impact, fields } from "./sportStats.mjs";
 export const levels = ["Beginner", "Amateur", "Semi-Pro", "Pro", "Superstar"];
 const awards = { played: 10, win: 5, draw: 2 };
 
@@ -33,10 +34,16 @@ export const thresholds = [
 
 // Same rating and result weights as the overall player leaderboard.
 export function metrics(r, football) {
-  const rating = r.played
+  const base = r.played
     ? Math.round((100 * (r.wins + r.draws / 2 + 1)) / (r.played + 2))
     : 0;
+  const bonus = r.impact || 0;
+  const rating = Math.min(
+    100,
+    base + (r.played ? Math.round((3 * bonus) / r.played) : 0),
+  );
   const performance =
+    bonus +
     r.wins * 5 +
     r.draws * 2 +
     (football ? 3 * (r.goals || 0) + 2 * (r.assists || 0) : 0);
@@ -51,8 +58,16 @@ export function attained(played, { performance, rating }) {
 
 // Replay chronological prefixes so an ordinary loss cannot revoke a milestone.
 // Removing an invalid result also removes any milestone that depended on it.
-export function career(history, football) {
-  const r = { played: 0, wins: 0, draws: 0, goals: 0, assists: 0 };
+export function career(history, football, sport) {
+  const r = {
+    details: {},
+    impact: 0,
+    played: 0,
+    wins: 0,
+    draws: 0,
+    goals: 0,
+    assists: 0,
+  };
   let best = 0;
   for (const entry of history) {
     r.played++;
@@ -62,6 +77,10 @@ export function career(history, football) {
       r.goals += entry.goals || 0;
       r.assists += entry.assists || 0;
     }
+    for (const [key] of fields(sport))
+      if (entry.details?.[key] != null)
+        r.details[key] = (r.details[key] || 0) + entry.details[key];
+    r.impact += impact(sport, entry.details);
     best = Math.max(best, attained(r.played, metrics(r, football)));
   }
   return {

@@ -10,13 +10,13 @@ function Create({ db, run }) {
   const sizes = sports.find((s) => s.id === sport)?.side_sizes || [];
   return (
     <details className="seasonCard">
-      <summary>Create competition or season</summary>
-      <p>Reuse the competition name and format for another season.</p>
+      <summary>Create tournament or season</summary>
+      <p>Reuse the event name and format for another season.</p>
       <Form
         label="Open registration"
         on={(d) => run("competition.create", d, null, "Registration opened")}
       >
-        <Field name="title" label="Competition name" maxLength={60} />
+        <Field name="title" label="Event name" maxLength={60} />
         <Field name="name" label="Season name" maxLength={60} />
         <Field
           name="sport"
@@ -26,7 +26,7 @@ function Create({ db, run }) {
         />
         <Field
           name="kind"
-          label="Competition type"
+          label="Event type"
           items={["League", "Tournament"]}
         />
         <Field

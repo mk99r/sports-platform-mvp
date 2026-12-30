@@ -197,8 +197,8 @@ export function Rankings({ db, open, go, refresh }) {
               {policy.minimum} independently verified competition games are
               needed in this format and period.
             </p>
-            <button className="link" onClick={() => go("Competitions")}>
-              View competitions <ChevronRight />
+            <button className="link" onClick={() => go("Tournaments")}>
+              View tournaments <ChevronRight />
             </button>
           </div>
         )}

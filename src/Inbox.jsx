@@ -94,7 +94,7 @@ export function Inbox({ db, run, go, children }) {
               <Toggle
                 key={t}
                 name={t}
-                label={t}
+                label={t === "Competitions" ? "Tournaments" : t}
                 value={!me.identity.muted_topics.includes(t)}
               />
             ))}
@@ -136,17 +136,18 @@ export function Inbox({ db, run, go, children }) {
                 Teams: "Profile",
                 Challenges: "Profile",
                 Progress: "Rankings",
-                Competitions: "Competitions",
+                Competitions: "Tournaments",
                 Bookings: "My matches",
               }[n.topic];
         const visit = () => go(target, n.game || "");
         return (
           <section key={n.id} className={n.read_at ? "seen" : "fresh"}>
             <small>
-              <Icon /> {n.topic} · {day(n.created_at)} · {time(n.created_at)}{" "}
+              <Icon /> {n.topic === "Competitions" ? "Tournaments" : n.topic} ·{" "}
+              {day(n.created_at)} · {time(n.created_at)}{" "}
               {!n.read_at && <b>New</b>}
             </small>
-            <p>{n.message}</p>
+            <p>{n.message.replace("in Competitions", "in Tournaments")}</p>
             <div className="inboxTabs">
               {target && (
                 <button

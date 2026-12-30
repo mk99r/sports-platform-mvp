@@ -7,7 +7,7 @@ const rowsSQL = `
 select m.id game,m.starts,m.ends,m.sport_id sport,m.format,c.side_size size,
  s.id season,s.name season_name,s.rules,co.name competition,
  r.ranking_verified_at verified,r.a,r.b,r.decider,
- l.side,i.id identity,i.player_tier,ps.assists,p.name,p.active and p.role='player' as active,ps.goals,
+ l.side,i.id identity,i.player_tier,ps.assists,ps.details,p.name,p.active and p.role='player' as active,ps.goals,
  e.club,e.applicant,e.partner,e.name entrant,coalesce(t.name,e.name) team,
  (s.status='Completed' and co.kind='Tournament' and not exists
  (select 1 from season_fixtures later where later.season=s.id and later.round_no>f.round_no)) as final
@@ -179,6 +179,7 @@ function eligible(rows, sport, identity, now) {
       career(
         list.map((r) => ({ ...r, outcome: result(r).outcome })),
         sport.records_goals,
+        sport.name,
       ),
     );
   }
@@ -188,14 +189,18 @@ function eligible(rows, sport, identity, now) {
 export async function syncTiers({ all }, sportId, game = null) {
   // Serialize recalculations for this fixture's identities in consistent order.
   const identities = await all(
-    `select i.id,i.player_tier,s.records_goals from sport_identities i join sports s on s.id=i.sport
+    `select i.id,i.player_tier,s.name,s.records_goals from sport_identities i join sports s on s.id=i.sport
  where i.sport=$1 and ($2::uuid is null or exists(select 1 from challenge_lineup l where l.game=$2 and l.identity_id=i.id))
  order by i.id for update of i`,
     sportId,
     game,
   );
   if (!identities.length) return;
-  const sport = { id: sportId, records_goals: identities[0].records_goals };
+  const sport = {
+    id: sportId,
+    name: identities[0].name,
+    records_goals: identities[0].records_goals,
+  };
   const { careers } = eligible(
     await all(rowsSQL, sportId),
     sport,
@@ -268,7 +273,8 @@ export function projectRankings(rows, sport, identity, teams, now) {
     for (const [season, list] of bySeason) boards.push(make(season, list));
   }
   return {
-    career: careers.get(identity) ?? career([], sport.records_goals),
+    career:
+      careers.get(identity) ?? career([], sport.records_goals, sport.name),
     thresholds,
     players: leaderboard(people, sport.records_goals),
     demo: !process.env.DATABASE_URL

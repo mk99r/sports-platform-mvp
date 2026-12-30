@@ -1,4 +1,5 @@
 import { PlayerAppeal } from "./Integrity";
+import { totals } from "../sportStats.mjs";
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronLeft, MapPin, Users, Clock, CheckCircle2 } from "lucide-react";
 import { day, time, money } from "./domain";
@@ -216,6 +217,16 @@ export function Detail({ db, g, go, back, run, busy }) {
               {result.decider &&
                 " · " + result.decider + " wins · " + result.explanation}
             </h2>
+          )}
+          {result && b?.details && b.identity_id === db.me.identity.id && (
+            <section>
+              <h3>Your {g.sport} stats</h3>
+              <p>
+                {totals(g.sport, [b])
+                  .map(([label, value]) => label + " " + value)
+                  .join(" · ")}
+              </p>
+            </section>
           )}
           {result && g.fixture && (
             <PlayerAppeal {...{ db, g, b, result, run }} />

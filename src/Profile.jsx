@@ -1,3 +1,4 @@
+import { fields, totals, rules } from "../sportStats.mjs";
 import React, { useState, useEffect } from "react";
 import {
   Award,
@@ -116,6 +117,7 @@ function Summary({ me, photo, results, today, rankings }) {
       </dl>
       <div className="xpTrack">
         <TierProgress
+          sport={me.identity.name}
           rankings={rankings}
           football={me.identity.name === "Football"}
         />
@@ -133,7 +135,7 @@ function Summary({ me, photo, results, today, rankings }) {
   );
 }
 
-function TierProgress({ rankings, football }) {
+function TierProgress({ rankings, football, sport }) {
   const { career: c, thresholds } = rankings;
   const criteria = [
     ["played", "Verified games"],
@@ -164,10 +166,10 @@ function TierProgress({ rankings, football }) {
       <details>
         <summary>How to progress</summary>
         <p>
-          Meet all three targets in verified competitions in this sport. Wins
-          earn 5 performance points and draws earn 2.
+          Meet all three targets in verified tournaments or leagues in this
+          sport. Wins earn 5 performance points and draws earn 2.
           {football ? " Goals earn 3 and assists earn 2." : ""} Rating uses the
-          win and draw average shown in Rankings.
+          win and draw average shown in Rankings. {rules(sport)}
         </p>
         <table>
           <thead>
@@ -198,7 +200,7 @@ function TierProgress({ rankings, football }) {
     </section>
   );
 }
-function Record({ stats, sport }) {
+function Record({ stats, sport, career }) {
   const goals = stats.reduce((n, s) => n + (s.goals || 0), 0),
     assists = stats.reduce((n, s) => n + (s.assists || 0), 0);
   const count = (outcome) => stats.filter((s) => s.outcome === outcome).length;
@@ -219,6 +221,27 @@ function Record({ stats, sport }) {
           </div>
         ))}
       </div>
+      {!!fields(sport).length && (
+        <div className="sportBreakdown">
+          <p>
+            {sport} rating ·{" "}
+            <b>{career.played ? career.rating + "/100" : "Unrated"}</b> ·{" "}
+            {career.played} verified
+          </p>
+          <div>
+            {totals(sport, stats).map(([label, value]) => (
+              <div key={label}>
+                <b>{value}</b>
+                <small>{label}</small>
+              </div>
+            ))}
+          </div>
+          <small>
+            Recorded totals across your matches. Only verified tournament and
+            league games affect rating.
+          </small>
+        </div>
+      )}
       {sport === "Football" && (
         <div
           className="recordStats"
@@ -315,7 +338,11 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
           results={results}
           today={date(now)}
         />
-        <Record stats={stats} sport={me.identity.name} />
+        <Record
+          career={db.rankings.career}
+          stats={stats}
+          sport={me.identity.name}
+        />
         <details className="editProfile" open={setup}>
           <summary>
             <Pencil />
@@ -386,11 +413,11 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
         <button
           className="competitionLink"
           onClick={() => {
-            go("Competitions");
+            go("Tournaments");
             run("state");
           }}
         >
-          Competitions <ChevronRight />
+          Tournaments <ChevronRight />
         </button>
         <RankingLink db={db} go={go} run={run} />
 

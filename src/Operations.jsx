@@ -68,7 +68,7 @@ export function Operations({ db, sign, run, busy, toast }) {
         Matches: Trophy,
         ...(admin
           ? {
-              Competitions: Trophy,
+              Tournaments: Trophy,
               Venues: MapPin,
               Users: Users,
               Settings: Settings,
@@ -185,7 +185,7 @@ export function Operations({ db, sign, run, busy, toast }) {
     </>
   );
   let body;
-  if (admin && view === "Competitions")
+  if (admin && view === "Tournaments")
     body = <Competitions db={db} run={run} open={open} />;
   if (view === "Notifications") body = inbox;
 

@@ -19,6 +19,48 @@ for (const [index, t] of thresholds.entries()) {
 const contributions = Array(5).fill({ outcome: "Draw", goals: 1, assists: 1 });
 assert.equal(career(contributions, true).performance, 35);
 assert.equal(career(contributions, false).performance, 10);
+import { validateDetails, totals } from "./sportStats.mjs";
+for (const [sport, stats] of Object.entries({
+  Cricket: { runs: 20, wickets: 1, catches: 1 },
+  Basketball: { points: 10, rebounds: 4, assists: 4 },
+  Tennis: { aces: 4, winners: 10, breaks: 1 },
+  Badminton: { smashes: 4, netWinners: 4, aces: 1 },
+})) {
+  const validate = (values) =>
+    validateDetails(
+      sport,
+      [{ side: "A", id: "a" }],
+      { a: 20, b: 1 },
+      { a: values },
+      assert,
+    );
+  assert.deepEqual(validate(stats).get("a"), stats);
+  assert.throws(() => validate({ goals: 1 }));
+  assert.throws(() => validate({ [Object.keys(stats)[0]]: -1 }));
+  assert.equal(totals(sport, [{ details: null }])[0][1], "—");
+  const history = [{ outcome: "Win", details: stats }];
+  assert.equal(career(history, false, sport).rating, 82);
+  assert.equal(career(history, false, sport).performance, 10);
+  assert.equal(career([{ outcome: "Win" }], false, sport).rating, 67);
+}
+assert.throws(() =>
+  validateDetails(
+    "Cricket",
+    [{ id: "a", side: "A" }],
+    { a: 10, b: 3 },
+    { a: { runs: 11 } },
+    assert,
+  ),
+);
+assert.throws(() =>
+  validateDetails(
+    "Basketball",
+    [{ id: "a", side: "A" }],
+    { a: 10, b: 3 },
+    { a: { points: 9, assists: 1 } },
+    assert,
+  ),
+);
 const profiles = [
   "Football",
   "Cricket",

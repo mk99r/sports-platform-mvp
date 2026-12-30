@@ -317,3 +317,8 @@
 .tierProgress progress { grid-column: 1 / -1; }
 .tierProgress table { width: 100%; min-width: 0; font-size: 11px; }
 .tierProgress :is(th,td) { padding: 5px 1px; text-align: left; }
+.sportBreakdown { margin:12px 0; padding:12px; border:1px solid #22435c; border-radius:14px; background:#07172a; }
+.sportBreakdown > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:14px 0; }
+.sportBreakdown b { color:#28e5eb; }
+.sportBreakdown div b { display:block; font-size:21px; }
+.sportBreakdown small { display:block; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }

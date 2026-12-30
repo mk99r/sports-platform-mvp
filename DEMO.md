@@ -68,13 +68,13 @@ Use two player accounts and a manager in separate browser profiles. For a short 
 
 Each captain nominates one player in Profile. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. Publish a score and view the final result under challenges on both profiles. For larger formats repeat nominations and confirmations until both sides are full.
 
-## Competitions and seasons
+## Tournaments and seasons
 
-As admin, open Competitions. Choose a sport and format, a competition name, a season name, and inclusive Dubai dates. Reuse the same competition name and format for a separate season. Registration opens on creation. Players open Competitions from the main navigation for the active sport. Club captains enter Football, Basketball or Cricket teams. Tennis and Badminton accept individual entrants and doubles partners. Use a partner code for doubles. The partner must accept before the admin can approve the entry.
+As admin, open Tournaments. Choose a sport and format, a competition name, a season name, and inclusive Dubai dates. Reuse the same competition name and format for a separate season. Registration opens on creation. Players open Tournaments from the main navigation for the active sport. Club captains enter Football, Basketball or Cricket teams. Tennis and Badminton accept individual entrants and doubles partners. Use a partner code for doubles. The partner must accept before the admin can approve the entry.
 
-Approve 2–32 entrants and start the season. Registration locks. Draws follow application order. For a league each entrant plays every other entrant once. For a tournament the highest seeds receive any first-round byes. Admin assigns a venue, Dubai time, duration and price per fixture. A manager confirms the facility in Schedule. If rejected, expired or cancelled, assign the fixture again from Competitions.
+Approve 2–32 entrants and start the season. Registration locks. Draws follow application order. For a league each entrant plays every other entrant once. For a tournament the highest seeds receive any first-round byes. Admin assigns a venue, Dubai time, duration and price per fixture. A manager confirms the facility in Schedule. If rejected, expired or cancelled, assign the fixture again from Tournaments.
 
-For club fixtures nominate players in the season fixture. Singles and doubles entrants are nominated automatically. Each participant checks out individually. Officials confirm, check in and score the existing match. View the updated league standings or bracket in Competitions. An admin verifies the round before generating the next knockout round or finalizing the season. A final standing shared on every tie-break stays shared.
+For club fixtures nominate players in the season fixture. Singles and doubles entrants are nominated automatically. Each participant checks out individually. Officials confirm, check in and score the existing match. View the updated league standings or bracket in Tournaments. An admin verifies the round before generating the next knockout round or finalizing the season. A final standing shared on every tie-break stays shared.
 
 ## Rankings and achievements
 

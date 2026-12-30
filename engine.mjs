@@ -9,6 +9,7 @@ import {
   competitionAction,
   validateResult,
 } from "./competitions.mjs";
+import { validateDetails } from "./sportStats.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
 import { inbox, inboxAction, seasonNews } from "./notifications.mjs";
 import { rankings, syncTiers } from "./rankings.mjs";
@@ -22,7 +23,7 @@ const gameQuery = `select m.*,cx.fixture,sn.id season_id,sn.rules,co.kind compet
  v.active and f.active and s.active as available,sa.player as referee,
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
  from matches m left join challenges cx on cx.id=m.challenge left join season_fixtures sf on sf.id=cx.fixture left join seasons sn on sn.id=sf.season left join competitions co on co.id=sn.competition join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
-const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,mp.assists,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
+const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,mp.assists,ps.details,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join player_statistics ps on ps.game=b.game and ps.player=b.player left join payments t on t.booking=b.id`;
 export async function operate(
   { one, all, save },
   me,
@@ -82,7 +83,11 @@ export async function operate(
       ids,
       ...(player ? [me.id] : []),
     );
-    if (player || staff) for (const b of bookings) delete b.commission;
+    if (player || staff)
+      for (const b of bookings) {
+        delete b.commission;
+        if (player && b.identity_id !== identity?.id) delete b.details;
+      }
     const roster = player
       ? await all(
           "select b.game,split_part(p.name,' ',1) as name from bookings b join profiles p on p.id=b.player join sport_identities i on i.id=b.identity_id and i.player=b.player join matches m on m.id=b.game and m.sport_id=i.sport where b.game=any($1::uuid[]) and b.status='Confirmed' and b.participation='identity' and i.share_roster and exists(select 1 from bookings mine where mine.game=b.game and mine.identity_id=$2 and mine.status='Confirmed' and mine.participation='identity')",
@@ -930,7 +935,7 @@ export async function operate(
       reason: str.parse(d.reason),
       before: revision,
       players: await all(
-        "select player,goals,assists,outcome from player_statistics where game=$1",
+        "select player,goals,assists,details,outcome from player_statistics where game=$1",
         g.id,
       ),
     });
@@ -1182,6 +1187,13 @@ export async function operate(
         ["A", "B"].every((side) => present.some((p) => p.side === side)),
         "Check in both teams before scoring.",
       );
+    const breakdown = validateDetails(
+      g.sport,
+      present,
+      score,
+      d.details,
+      check,
+    );
     const totals = { A: 0, B: 0 },
       help = { A: 0, B: 0 };
     for (const x of present) {
@@ -1214,6 +1226,9 @@ export async function operate(
             player: x.player,
             goals,
             assists,
+            details: breakdown.get(x.id)
+              ? JSON.stringify(breakdown.get(x.id))
+              : null,
             outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
           },
           revision

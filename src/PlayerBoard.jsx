@@ -1,3 +1,4 @@
+import { totals, rules } from "../sportStats.mjs";
 import React, { useState } from "react";
 import "./playerBoard.css";
 function Avatar({ player: p }) {
@@ -57,12 +58,12 @@ export function PlayerBoard({ db }) {
         <p>
           Each verified game adds 2 points. A win adds 5 more and a draw adds 2.
           {football ? " A goal adds 3 and an assist adds 2." : ""} Your rating
-          adds up to 100 points.
+          adds up to 100 points. {rules(sport)}
         </p>
         <p>
-          Rating is 100 × (wins + half the draws + 1) ÷ (games + 2), rounded.
-          The two extra games give new players a neutral starting average. Tied
-          scores share a place.
+          Base rating is 100 × (wins + half the draws + 1) ÷ (games + 2),
+          rounded. The two extra games give new players a neutral starting
+          average. Tied scores share a place.
         </p>
       </details>
       {list.map((p, i) => (
@@ -96,7 +97,7 @@ export function PlayerBoard({ db }) {
                     ["Assists", p.assists],
                     ["G/A", p.goals + p.assists],
                   ]
-                : []),
+                : totals(sport, [p])),
             ].map(([k, v]) => (
               <div key={k}>
                 <small>{k}</small>

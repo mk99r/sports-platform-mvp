@@ -464,7 +464,7 @@ test("five sports and read-only player tier", async ({ page }) => {
   ]);
   await expect(page.locator("nav button")).toHaveText([
     "Home",
-    "Competitions",
+    "Tournaments",
     "Matches",
     "Venues",
     "Rankings",
@@ -684,8 +684,8 @@ test("season from registration to published league standings", async ({
   });
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
-  await click(page, "Competitions");
-  await page.getByText("Create competition or season").click();
+  await click(page, "Tournaments");
+  await page.getByText("Create tournament or season").click();
   const day = new Date(Date.now() + 23 * 86400000).toISOString().slice(0, 10);
   const fill = (k, v) =>
     page
@@ -706,12 +706,12 @@ test("season from registration to published league standings", async ({
     (s) => s.title === "RAK Singles",
   ).id;
   await player.goto("/#Profile");
-  await click(player, "Competitions");
+  await click(player, "Tournaments");
   await title(player).click();
   await click(player, "Request entry");
   await expect(player.locator(".seasonRow")).toContainText("Pending");
   await api(peer, "competition.enter", { season });
-  await click(page, "Competitions");
+  await click(page, "Tournaments");
   await title(page).click();
   for (const n of [1, 2]) {
     await click(page, "Approve");
@@ -754,9 +754,24 @@ test("season from registration to published league standings", async ({
   await api(page, "status", { game, status: "Confirmed" });
   await api(page, "check", { game, booking: first, side: "A" });
   await api(page, "check", { game, booking: second, side: "B" });
-  await api(page, "score", { game, a: 2, b: 0 });
+  await api(page, "score", {
+    game,
+    a: 2,
+    b: 0,
+    details: { [first]: { smashes: 6, netWinners: 3, aces: 1 } },
+  });
+  await player.goto("/#Profile");
+  await player.reload();
+  await expect(player.locator(".sportBreakdown")).toContainText("Unrated");
+  await expect(player.locator(".sportBreakdown div b")).toHaveText([
+    "6",
+    "3",
+    "1",
+  ]);
+  await player.locator(".sportBreakdown").scrollIntoViewIfNeeded();
+  await player.screenshot({ path: "test-results/badminton-stats.png" });
   await api(page, "competition.advance", { season });
-  await player.goto("/#Competitions");
+  await player.goto("/#Tournaments");
   await player.reload();
   await title(player).click();
   await player.getByLabel("Season status").selectOption("Archive");

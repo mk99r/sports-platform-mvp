@@ -1,4 +1,5 @@
 import { AppealHistory } from "./Integrity";
+import { fields, totals } from "../sportStats.mjs";
 import React from "react";
 import { ChevronLeft, MapPin, Clock, Users } from "lucide-react";
 import { Form, Field } from "./ui";
@@ -79,6 +80,18 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                 : "B wins"}
           </h2>
         )}
+        {result &&
+          !!fields(g.sport).length &&
+          list
+            .filter((x) => x.checked && x.details)
+            .map((x) => (
+              <p key={x.id}>
+                <b>{x.name}</b> ·{" "}
+                {totals(g.sport, [x])
+                  .map(([k, v]) => k + " " + v)
+                  .join(" · ")}
+              </p>
+            ))}
         {result && g.fixture && (
           <section>
             <h3>Ranking review</h3>
@@ -301,6 +314,24 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                       decider,
                       explanation,
                       goals,
+                      details: fields(g.sport).length
+                        ? Object.fromEntries(
+                            list
+                              .filter(
+                                (x) =>
+                                  x.checked && x.participation !== "casual",
+                              )
+                              .map((x) => [
+                                x.id,
+                                Object.fromEntries(
+                                  fields(g.sport).map(([key]) => [
+                                    key,
+                                    goals[x.id + "-" + key],
+                                  ]),
+                                ),
+                              ]),
+                          )
+                        : undefined,
                       assists: Object.fromEntries(
                         list.map((x) => [x.id, goals["assist-" + x.id]]),
                       ),
@@ -351,6 +382,45 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                         label="Tie-break result"
                         maxLength={120}
                       />
+                    </>
+                  )}
+                  {!!fields(g.sport).length && (
+                    <>
+                      <h3>{g.sport} player stats</h3>
+                      <p>
+                        Leave unrecorded stats blank. Enter 0 for a confirmed
+                        zero.
+                      </p>
+                      {list
+                        .filter(
+                          (x) => x.checked && x.participation !== "casual",
+                        )
+                        .map((x) => (
+                          <fieldset
+                            key={x.id}
+                            style={{
+                              minWidth: 0,
+                              border: "1px solid #284363",
+                              borderRadius: 12,
+                            }}
+                          >
+                            <legend>
+                              {x.side} · {x.name}
+                            </legend>
+                            {fields(g.sport).map(([key, label, , max]) => (
+                              <Field
+                                key={key}
+                                optional
+                                type="number"
+                                min={0}
+                                max={max}
+                                name={x.id + "-" + key}
+                                value={x.details?.[key] ?? ""}
+                                label={label}
+                              />
+                            ))}
+                          </fieldset>
+                        ))}
                     </>
                   )}
                   {g.records_goals &&

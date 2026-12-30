@@ -274,7 +274,7 @@ export async function prepareFixture({ one, all, save, check }, me, d) {
     await tell(
       all,
       ids,
-      "Confirm your place in Competitions · " + title(c),
+      "Confirm your place in Tournaments · " + title(c),
       "Competitions",
     );
     return { ...c, people };
