@@ -38,7 +38,7 @@ export function SportSwitcher({ db, run }) {
       {available.length > 0 && (
         <Form
           label="Add & switch"
-          on={(d) => run("identity.add", d, null, "Sport added · Rookie")}
+          on={(d) => run("identity.add", d, null, "Sport added · Beginner")}
         >
           <Field
             label="Add a sport identity"
@@ -48,7 +48,7 @@ export function SportSwitcher({ db, run }) {
               ...available.map((s) => [s.id, s.name]),
             ]}
           />
-          <p>Start at Rookie with 0 XP. Previous casual games stay casual.</p>
+          <p>Start at Beginner with 0 XP. Previous casual games stay casual.</p>
         </Form>
       )}
     </details>

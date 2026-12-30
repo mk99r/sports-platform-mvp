@@ -42,7 +42,7 @@ for (const [c, name] of [
 ]) {
   const email = name + key + "@example.com";
   await c("register", { name, email, password, sport: football });
-  assert.equal((await c("state")).me.progress.tier, "Rookie");
+  assert.equal((await c("state")).me.progress.tier, "Beginner");
   await c(
     "profile",
     {
@@ -241,11 +241,21 @@ const { id: second } = await m("schedule", {
 const { id: seat } = await winner("join", { game: second, price: 30 });
 await m("status", { game: second, status: "Confirmed" });
 await s("check", { game: second, booking: seat, side: "B" });
-await m("score", { game: second, a: 0, b: 1 });
+await m(
+  "score",
+  { game: second, a: 0, b: 1, goals: { [seat]: 1 }, assists: { [seat]: 1 } },
+  true,
+);
+await m("score", { game: second, a: 0, b: 1, assists: { [seat]: 1 } });
+const contribution = (await winner("state")).stats.find(
+  (x) => x.game === second,
+);
+assert.equal(contribution.assists, 1);
+assert.equal(contribution.contributions, 1);
 await m("score", { game: second, a: 0, b: 1 }, true);
 const earned = (await winner("state")).me.progress;
 assert.equal(earned.points, 30);
-assert.equal(earned.tier, "Regular");
+assert.equal(earned.tier, "Beginner");
 const casualPlayer = client();
 const tennis = catalogue.find((s) => s.name === "Tennis").id;
 await casualPlayer("register", {
@@ -376,7 +386,7 @@ await winner("inbox.preferences", { muted: [] });
 assert.equal((await winner("state")).me.progress.points, 40);
 assert.equal((await winner("state")).stats.length, 3);
 await winner("identity.switch", { identity: secondId.id });
-assert.equal((await winner("state")).me.progress.tier, "Rookie");
+assert.equal((await winner("state")).me.progress.tier, "Beginner");
 const independent = client();
 await independent("login", { email: key + "tennis@example.com", password });
 assert.equal((await independent("state")).me.identity.id, tennisIdentity.id);
@@ -386,7 +396,7 @@ console.log(
 );
 assert.equal(
   (await a("state")).users.find((u) => u.id === after.me.id).tier,
-  "Rookie",
+  "Beginner",
 );
 console.log(
   "PASS separate sport credit, club eligibility and casual result retention",
@@ -778,9 +788,9 @@ console.log(
   "PASS team season, odd draws, venue cancellation and five sport policies",
 );
 import { progression } from "./progression.mjs";
-assert.equal(progression(2, 2, 0).tier, "Regular");
+assert.equal(progression(2, 2, 0).tier, "Beginner");
 assert.equal(progression(1, 0, 1).points, 12);
-assert.equal(progression(10, 0, 0).tier, "Contender");
-assert.equal(progression(25, 0, 0).tier, "Pro");
-assert.equal(progression(50, 0, 0).tier, "Elite");
+assert.equal(progression(10, 0, 0).tier, "Beginner");
+assert.equal(progression(25, 0, 0).tier, "Beginner");
+assert.equal(progression(50, 0, 0).tier, "Beginner");
 console.log("PASS read-only tier and earned XP");

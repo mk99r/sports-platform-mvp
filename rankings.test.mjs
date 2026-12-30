@@ -1,4 +1,28 @@
 import assert from "node:assert/strict";
+import { samples, leaderboard } from "./players.mjs";
+const profiles = [
+  "Football",
+  "Cricket",
+  "Basketball",
+  "Badminton",
+  "Tennis",
+].flatMap((sport) => {
+  const data = samples(sport);
+  assert.equal(data.length, 10);
+  return data;
+});
+assert.equal(new Set(profiles.map((p) => p.name)).size, 50);
+assert.equal(new Set(profiles.map((p) => p.portrait.join())).size, 50);
+const record = {
+  name: "Test",
+  played: 8,
+  wins: 5,
+  draws: 2,
+  goals: 3,
+  assists: 1,
+};
+assert.equal(leaderboard([record], true)[0].points, 126);
+assert.equal(leaderboard([record], false)[0].points, 115);
 import { operate } from "./engine.mjs";
 import { rankings, projectRankings } from "./rankings.mjs";
 process.env.DATA_DIR = "memory://";
@@ -172,7 +196,7 @@ try {
     (n) => n.topic === "Progress",
   );
   assert.equal(milestones.filter((n) => n.message.includes("Debut")).length, 1);
-  assert(milestones.some((n) => n.message.includes("level 2")));
+  assert(!milestones.some((n) => n.message.includes("level ")));
   assert(milestones.every((n) => n.identity_id === players[0].id));
   assert(
     (await readInbox()).notes.some(
@@ -182,8 +206,9 @@ try {
   );
   const board = data.boards.find((b) => b.size === 5 && !b.season);
   assert.equal(data.progress.played, 6);
-  assert.equal(data.progress.level, 2);
-  assert.equal(data.progress.remaining, 12);
+  assert.equal(data.players.length, 3);
+  assert.equal(data.demo.length, 10);
+  assert(data.players.every((p) => p.tier === "Beginner"));
   assert.deepEqual(
     board.players.ranked.map((r) => r.rank),
     [1, 1, 3],
@@ -291,7 +316,7 @@ try {
     reason: "Retest threshold",
   });
   const reduced = await get();
-  assert.equal(reduced.progress.level, 1);
+  assert.equal(reduced.players[0].played, 4);
   assert.equal(reduced.progress.awards[2].proof, undefined);
   const empty = projectRankings(
     [{ sport: "other", identity: players[0].id }],

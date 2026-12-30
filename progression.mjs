@@ -1,10 +1,4 @@
-const thresholds = [
-  ["Rookie", 0],
-  ["Regular", 30],
-  ["Contender", 100],
-  ["Pro", 250],
-  ["Elite", 500],
-];
+export const levels = ["Beginner", "Amateur", "Semi-Pro", "Pro", "Superstar"];
 const awards = { played: 10, win: 5, draw: 2 };
 
 // One statistics record per checked-in player and completed match.
@@ -12,16 +6,7 @@ const awards = { played: 10, win: 5, draw: 2 };
 export function progression(played, wins, draws) {
   const points =
     played * awards.played + wins * awards.win + draws * awards.draw;
-  const index = thresholds.findLastIndex(([, minimum]) => points >= minimum);
-  const [tier, minimum] = thresholds[index];
-  const next = thresholds[index + 1];
-  return {
-    tier,
-    points,
-    minimum,
-    awards,
-    next: next ? { tier: next[0], points: next[1] } : null,
-  };
+  return { tier: levels[0], points, awards, levels };
 }
 
 export const earnedStats = `

@@ -1,0 +1,109 @@
+.playerBoard {
+  background: linear-gradient(145deg, #10283f, #071222 34%);
+  border: 1px solid #243c53;
+  border-radius: 20px;
+  padding: 16px;
+  color: #f4f9ff;
+  min-width: 0;
+}
+.playerBoard .boardTop,
+.boardSwitch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.playerBoard h2 {
+  margin: 5px 0;
+  font-size: 19px;
+}
+.playerBoard small,
+.playerBoard p {
+  display: block;
+  font-size: 12px;
+  color: #bdd0df;
+  margin: 4px 0;
+}
+.boardTop strong,
+.playerBoard .boardRow strong,
+.playerBoard .pointRules summary {
+  color: #21e4ef;
+  font-size: 14px;
+}
+.boardSwitch {
+  background: #040e1c;
+  padding: 4px;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.boardSwitch button {
+  flex: 1;
+  min-height: 38px;
+  font-size: 13px;
+  border-radius: 11px;
+  background: transparent;
+}
+.boardSwitch button[aria-pressed="true"] {
+  background: #22deeb;
+  color: #041221;
+}
+.playerBoard details {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.playerBoard .pointRules {
+  margin: 12px 0;
+}
+.playerBoard .boardRow {
+  border-top: 1px solid #233447;
+  border-radius: 0;
+}
+.playerBoard .boardRow summary {
+  display: grid;
+  grid-template-columns: 20px 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.playerBoard summary::-webkit-details-marker {
+  display: none;
+}
+.playerBoard summary:after {
+  display: none;
+}
+.boardRow summary > b {
+  color: #b3c6dc;
+  text-align: center;
+}
+.boardRow:first-of-type summary > b {
+  color: #ffd47c;
+}
+.boardRow summary strong {
+  text-align: right;
+  font-size: 17px;
+}
+.boardRow .boardFace {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background-color: #173955;
+  box-shadow: 0 0 0 1px #59748e;
+}
+.playerFacts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #101f32;
+  padding: 10px;
+  gap: 9px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  text-align: center;
+  font-size: 13px;
+}

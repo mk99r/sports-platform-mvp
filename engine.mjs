@@ -22,7 +22,7 @@ const gameQuery = `select m.*,cx.fixture,sn.id season_id,sn.rules,co.kind compet
  v.active and f.active and s.active as available,sa.player as referee,
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
  from matches m left join challenges cx on cx.id=m.challenge left join season_fixtures sf on sf.id=cx.fixture left join seasons sn on sn.id=sf.season left join competitions co on co.id=sn.competition join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
-const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
+const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,mp.assists,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join payments t on t.booking=b.id`;
 export async function operate(
   { one, all, save },
   me,
@@ -37,7 +37,7 @@ export async function operate(
     player = me.role === "player";
   const identity = player
     ? await one(
-        "select i.id,i.sport,i.position,i.is_primary,i.muted_topics,i.share_roster,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
+        "select i.id,i.sport,i.position,i.is_primary,i.player_tier,i.muted_topics,i.share_roster,i.player_code,i.discoverable,i.photo,s.name from sport_identities i join sports s on s.id=i.sport where i.player=$1 and (case when $2::uuid is null then i.is_primary else i.id=$2 end)",
         me.id,
         session.active_identity,
       )
@@ -92,7 +92,7 @@ export async function operate(
       : [];
     const users = admin
       ? await all(
-          "select p.id,p.name,p.email,p.phone,p.city,i.position,s.name sports,i.id identity_id,p.role,p.active,v.venue,v.can_score from profiles p left join sport_identities i on i.player=p.id and i.is_primary left join sports s on s.id=i.sport left join venue_members v on v.player=p.id order by p.name",
+          "select p.id,p.name,p.email,p.phone,p.city,i.position,s.name sports,coalesce(i.player_tier,'Pending') tier,i.id identity_id,p.role,p.active,v.venue,v.can_score from profiles p left join sport_identities i on i.player=p.id and i.is_primary left join sports s on s.id=i.sport left join venue_members v on v.player=p.id order by p.name",
         )
       : manager
         ? await all(
@@ -160,22 +160,7 @@ export async function operate(
         stats.filter((s) => s.outcome === "Win").length,
         stats.filter((s) => s.outcome === "Draw").length,
       );
-    if (admin) {
-      const totals = await all(
-        `select identity_id,count(*)::int played,count(*) filter(where outcome='Win')::int wins,count(*) filter(where outcome='Draw')::int draws from (${earnedStats}) t group by identity_id`,
-      );
-      const tiers = new Map(
-        totals.map((t) => [
-          t.identity_id,
-          progression(t.played, t.wins, t.draws).tier,
-        ]),
-      );
-      for (const u of users)
-        if (u.role === "player")
-          u.tier = u.identity_id
-            ? (tiers.get(u.identity_id) ?? "Rookie")
-            : "Pending";
-    }
+    if (identity) me.progress.tier = identity.player_tier;
     if (player)
       for (const g of games) {
         delete g.creator;
@@ -941,7 +926,7 @@ export async function operate(
       reason: str.parse(d.reason),
       before: revision,
       players: await all(
-        "select player,goals,outcome from player_statistics where game=$1",
+        "select player,goals,assists,outcome from player_statistics where game=$1",
         g.id,
       ),
     });
@@ -1193,14 +1178,25 @@ export async function operate(
         ["A", "B"].every((side) => present.some((p) => p.side === side)),
         "Check in both teams before scoring.",
       );
-    const totals = { A: 0, B: 0 };
+    const totals = { A: 0, B: 0 },
+      help = { A: 0, B: 0 };
     for (const x of present) {
       const goals = g.records_goals ? num.parse(d.goals?.[x.id] ?? 0) : 0;
+      const assists = g.records_goals
+        ? num.parse(d.assists?.[x.id] ?? (revision ? x.assists : 0))
+        : 0;
+      const teamScore = x.side === "A" ? score.a : score.b;
+      help[x.side] += assists;
+      check(
+        help[x.side] <= teamScore && goals + assists <= teamScore,
+        "Assists must be for teammates’ goals, at most one per goal.",
+      );
       totals[x.side] += goals;
       await all(
-        "update match_players set goals=$1 where booking=$2",
+        "update match_players set goals=$1,assists=$3 where booking=$2",
         goals,
         x.id,
+        assists,
       );
       const delta =
         (score.decider ? (score.decider === "A" ? 1 : -1) : score.a - score.b) *
@@ -1213,6 +1209,7 @@ export async function operate(
             game: g.id,
             player: x.player,
             goals,
+            assists,
             outcome: delta === 0 ? "Draw" : delta > 0 ? "Win" : "Loss",
           },
           revision

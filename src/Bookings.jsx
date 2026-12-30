@@ -32,7 +32,7 @@ export function Matches({ db, open, receipt, go }) {
         ) : (
           <Empty>
             {label === "Upcoming" ? (
-              <button className="link" onClick={() => go("Play")}>
+              <button className="link" onClick={() => go("Home")}>
                 Find your next game
               </button>
             ) : (

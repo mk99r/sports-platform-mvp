@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   House,
-  Search,
+  Trophy,
   CalendarDays,
-  UserRound,
+  ChartNoAxesColumn,
   Bell,
   LogOut,
   MapPin,
@@ -15,23 +15,17 @@ import { Logo } from "./ui";
 import { Rankings } from "./Rankings";
 import { Competitions } from "./Competitions";
 import { Profile } from "./Profile";
-import { Play, GameRow } from "./Play";
+import { GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
 import { Inbox } from "./Inbox";
 const tabs = {
   Home: House,
-  Play: Search,
+  Competitions: Trophy,
   "My matches": CalendarDays,
   Venues: MapPin,
-  Profile: UserRound,
+  Rankings: ChartNoAxesColumn,
 };
-const screens = [
-  ...Object.keys(tabs),
-  "Notifications",
-  "Details",
-  "Competitions",
-  "Rankings",
-];
+const screens = [...Object.keys(tabs), "Notifications", "Details", "Profile"];
 function route() {
   const [view, id] = location.hash.slice(1).split("/");
   return {
@@ -58,7 +52,7 @@ export function Player({
   );
   const [initialSetup] = useState(setup);
   const [selection, setSelection] = useState({});
-  const [filters, F] = useState({});
+
   const heading = useRef();
   const upcoming = games.filter(
     (g) =>
@@ -67,7 +61,7 @@ export function Player({
       bookings.some((b) => b.game === g.id && b.status === "Confirmed"),
   );
   function go(view, id = "", f) {
-    if (f) F(f);
+    if (f) setSelection({ filters: f });
     history.replaceState({ ...history.state, scroll: scrollY }, "");
     history.pushState(
       { from: location.hash },
@@ -139,7 +133,10 @@ export function Player({
         </button>
         <button
           aria-label="Open profile"
-          onClick={() => go("Profile")}
+          onClick={() => {
+            go("Profile");
+            run("state");
+          }}
           className="portrait"
         >
           {me.photo ? (
@@ -167,15 +164,9 @@ export function Player({
       <nav aria-label="Player">
         {Object.entries(tabs).map(([tab, Icon]) => (
           <button
-            key={
-              tab === "Play"
-                ? "Discover"
-                : tab === "My matches"
-                  ? "Matches"
-                  : tab
-            }
+            key={tab}
             aria-current={
-              (view === "Details" ? "Play" : view) === tab ? "page" : undefined
+              (view === "Details" ? "Home" : view) === tab ? "page" : undefined
             }
             onClick={() => {
               go(tab);
@@ -183,11 +174,7 @@ export function Player({
             }}
           >
             <Icon />
-            {tab === "Play"
-              ? "Discover"
-              : tab === "My matches"
-                ? "Matches"
-                : tab}
+            {tab === "My matches" ? "Matches" : tab}
           </button>
         ))}
       </nav>
@@ -196,42 +183,18 @@ export function Player({
           <Home {...props} selection={selection} setSelection={setSelection} />
         ) : (
           <>
-            {view !== "Details" && view !== "Profile" && (
-              <h1>{view === "Play" ? "Discover" : view}</h1>
-            )}
+            {view !== "Details" && view !== "Profile" && <h1>{view}</h1>}
             {view === "Competitions" && <Competitions {...props} />}
             {view === "Rankings" && <Rankings {...props} refresh={refresh} />}
-            {["Play", "Competitions"].includes(view) && (
-              <button
-                className="competitionLink"
-                onClick={() => {
-                  go("Rankings");
-                  run("state");
-                }}
-              >
-                Rankings & achievements
-              </button>
-            )}
-            {["Play", "Notifications"].includes(view) && (
-              <button
-                className="competitionLink"
-                onClick={() => {
-                  go("Competitions");
-                  run("state");
-                }}
-              >
-                Competitions
-              </button>
-            )}
             {view === "Venues" && <Venues db={db} go={go} />}
-            {view === "Play" && <Play {...props} filters={filters} F={F} />}
+
             {view === "Details" && (
               <Detail
                 key={id}
                 {...props}
                 g={games.find((g) => g.id === id)}
                 back={() =>
-                  history.state?.from != null ? history.back() : go("Play")
+                  history.state?.from != null ? history.back() : go("Home")
                 }
               />
             )}

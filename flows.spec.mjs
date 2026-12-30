@@ -50,7 +50,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await click("Publish");
   await see("Confirm match");
   if (await page.getByRole("navigation", { name: "Player" }).count())
-    await click("Profile");
+    await click("Open profile");
   await click("Sign out");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Create account");
@@ -64,7 +64,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await see("Profile saved");
   await click("Home");
   await width();
-  await click("Discover");
+  await click("Home");
   await width();
   await click("Football");
   await page.getByText("Football · Doubles").click();
@@ -77,13 +77,13 @@ test("mobile player and venue operations", async ({ page }) => {
   await see("Booking cancelled");
   await click("Matches");
   await see("Cancelled");
-  await click("Discover");
+  await click("Home");
   await page.getByText("Football · Doubles").click();
   await click("Join match");
   await page.getByText("Confirm & pay", { exact: false }).click();
   await see("Upcoming");
   if (await page.getByRole("navigation", { name: "Player" }).count())
-    await click("Profile");
+    await click("Open profile");
   await click("Sign out");
   await page.setViewportSize({ width: 1350, height: 850 });
   await click("manager");
@@ -103,7 +103,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await click("Finance");
   await see("Receipts");
   if (await page.getByRole("navigation", { name: "Player" }).count())
-    await click("Profile");
+    await click("Open profile");
   await click("Sign out");
   await click("admin");
   await click("Venues");
@@ -213,19 +213,23 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await page.goto("/");
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await click("player");
-  await click("Discover");
+  await click("Home");
   await click("Football");
-  await page.locator("summary").click();
+  await click("Filter matches");
+  await page.getByText("More filters").click();
   await page.locator("[name=date]").fill(day);
   await page.locator("[name=format]").selectOption("Final spot");
   await page.locator("[name=from]").fill("20:00");
-  await expect(page.getByText("0 games")).toBeVisible();
+  await click("Apply filters");
+  await expect(page.locator(".matchStrip")).toHaveCount(0);
+  await click("Filter matches");
+  await page.getByText("More filters").click();
   await page.locator("[name=from]").fill("18:00");
-  await page.locator("summary").click();
+  await click("Apply filters");
   await scan("play");
   await page.getByText("Football · Final spot").click();
   await click("Back");
-  await expect(page.getByText("1 game", { exact: true })).toBeVisible();
+  await expect(page.locator(".matchStrip")).toHaveCount(1);
   await page.getByText("Football · Final spot").click();
   await click("Join match");
   await scan("review");
@@ -260,7 +264,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
     group.locator('.spotStatus[data-state="Open"]').first(),
   ).toHaveCSS("color", "rgb(89, 230, 155)");
   await page.clock.install({ time: new Date(day + "T15:59:30Z") });
-  await click("Profile");
+  await click("Open profile");
   await expect(page.locator(".bookedGames")).toContainText("Final spot");
   await click("Create team");
   await page.getByLabel("Team name").fill("RAK United");
@@ -290,13 +294,14 @@ test("narrow layouts across roles", async ({ page }) => {
   }
   await checkWidth();
   await click("player");
-  await click("Discover");
-  await page.locator("summary").click();
+  await click("Home");
+  await click("Filter matches");
   await checkWidth();
-  await click("Profile");
+  await click("Close");
+  await click("Open profile");
   await checkWidth();
   if (await page.getByRole("navigation", { name: "Player" }).count())
-    await click("Profile");
+    await click("Open profile");
   await click("Sign out");
   for (const role of ["manager", "staff", "admin"]) {
     await click(role);
@@ -309,7 +314,7 @@ test("narrow layouts across roles", async ({ page }) => {
       await checkWidth();
     }
     if (await page.getByRole("navigation", { name: "Player" }).count())
-      await click("Profile");
+      await click("Open profile");
     await click("Sign out");
   }
   expect(failures).toEqual([]);
@@ -333,8 +338,10 @@ test("welcome, sports and navigation with photography disabled", async ({
   await expect(page.locator(".matchStrip").first()).toContainText("Basketball");
   await click("Venues");
   await page.locator(".venueCard").first().click();
-  await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
-  await click("Profile");
+  await expect(
+    page.getByRole("heading", { name: "Upcoming matches" }),
+  ).toBeVisible();
+  await click("Open profile");
   await page.screenshot({ path: "test-results/profile.png" });
   await click("Home");
   await page.addStyleTag({
@@ -347,8 +354,8 @@ test("welcome, sports and navigation with photography disabled", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await click("Discover");
-  await expect(page.locator(".game").first()).toBeVisible();
+  await click("Home");
+  await expect(page.locator(".matchStrip").first()).toBeVisible();
 });
 
 test("two weeks of real schedule data, sport, date and toolbar filters", async ({
@@ -436,8 +443,38 @@ test("five sports and read-only player tier", async ({ page }) => {
     ).toBe(true);
     await expect(page.locator(".matchStrip").first()).toContainText(sport);
   }
-  await click("Profile");
-  await expect(page.locator(".tierTitle")).toContainText("Rookie");
+  await click("Open profile");
+  await expect(page.locator(".tierTitle")).toContainText("Beginner");
+  await expect(page.locator(".recordStats span")).toHaveText([
+    "Played",
+    "Wins",
+    "Losses",
+    "Draws",
+    "Goals",
+    "Assists",
+    "G/A",
+  ]);
+  await expect(page.locator("nav button")).toHaveText([
+    "Home",
+    "Competitions",
+    "Matches",
+    "Venues",
+    "Rankings",
+  ]);
+  await click("Rankings");
+  await expect(page.locator(".boardRow")).toHaveCount(10);
+  await page.locator(".boardRow summary").first().click();
+  await expect(page.locator(".playerFacts").first()).toContainText("G/A");
+  await page
+    .locator(".boardFace")
+    .first()
+    .evaluate(async (el) => {
+      const img = new Image();
+      img.src = getComputedStyle(el).backgroundImage.split('"')[1];
+      await img.decode();
+    });
+  await page.screenshot({ path: "test-results/football-board.png" });
+  await click("Open profile");
   await page.locator(".editProfile summary").click();
   await expect(
     page.locator("[name=skill],[name=tier],[name=sports]"),
@@ -590,7 +627,7 @@ test("two captains and venue confirm a private team fixture", async ({
     await click(p, "Confirm & pay AED 20");
     await expect(p.getByText(/Booking reference/)).toBeVisible();
   }
-  await click(page, "Profile");
+  await click(page, "Open profile");
   await expect(page.locator(".challengePanel")).toContainText("2/2 confirmed");
   await page
     .locator(".challengePanel")
@@ -726,14 +763,14 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await player.screenshot({ path: "test-results/league.png" });
-  await click(player, "Rankings & achievements");
+  await click(player, "Rankings");
   await expect(player.locator(".rankHub")).toContainText(
     "Awaiting verification (1)",
   );
   await expect(player.locator(".rankAward.earned")).toHaveCount(0);
   await player.getByLabel("Ranking period").selectOption(season);
   await expect(player.getByText("Your qualification · 0 / 5")).toBeVisible();
-  await expect(player.getByText("Unlock competition level 1")).toBeVisible();
+  await expect(player.locator(".boardRow")).toHaveCount(10);
   await player.getByLabel("Ranking format").selectOption("2");
   await click(player, "Pairs");
   await expect(player.locator(".rankPanel").first()).toContainText("Pairs");
@@ -795,8 +832,8 @@ test("primary community and casual booking notice", async ({ page }) => {
   await page.locator("[name=sport]").selectOption({ label: "Badminton" });
   await click("Create account");
   await expect(page.locator(".personalGrid")).toContainText("Badminton");
-  await click("Discover");
-  await expect(page.locator(".choices [aria-pressed=true]")).toHaveText(
+  await click("Home");
+  await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
     "Badminton",
   );
   await click("Home");
@@ -806,7 +843,7 @@ test("primary community and casual booking notice", async ({ page }) => {
   await click("Tennis");
   await page.locator(".matchStrip").first().click();
   await expect(page.locator(".casualNotice")).toContainText("Badminton");
-  await click("Profile");
+  await click("Open profile");
   await expect(page.locator(".personalGrid")).toContainText("Badminton");
   await expect(page.locator(".recordStats b")).toHaveText(["0", "0", "0", "0"]);
   const toggle = page.locator(".sportSwitcher summary");

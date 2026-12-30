@@ -301,6 +301,9 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                       decider,
                       explanation,
                       goals,
+                      assists: Object.fromEntries(
+                        list.map((x) => [x.id, goals["assist-" + x.id]]),
+                      ),
                       reason,
                       version: result?.updated_at,
                       appeal: pending?.id,
@@ -354,13 +357,22 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                     list
                       .filter((x) => x.checked)
                       .map((x) => (
-                        <Field
-                          key={x.id}
-                          type="number"
-                          name={x.id}
-                          value={x.goals || 0}
-                          label={x.name + " goals"}
-                        />
+                        <React.Fragment key={x.id}>
+                          <Field
+                            type="number"
+                            name={x.id}
+                            value={x.goals || 0}
+                            label={x.name + " goals"}
+                            min={0}
+                          />
+                          <Field
+                            type="number"
+                            min={0}
+                            name={"assist-" + x.id}
+                            label={x.name + " assists"}
+                            value={x.assists || 0}
+                          />
+                        </React.Fragment>
                       ))}
                 </Form>
               </>

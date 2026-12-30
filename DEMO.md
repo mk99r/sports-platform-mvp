@@ -17,7 +17,7 @@ Use fictional data. The example roster, schedules and payment entries are seeded
 
 ## A five-minute presentation
 
-1. Enter as Player. Open Discover, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Matches. Cancel to show the refund, then join again.
+1. Enter as Player. Open Home, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Matches. Cancel to show the refund, then join again.
 2. Open Profile and sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
 3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and open Profile for the result, then find the completed match in My matches.
 4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
@@ -46,7 +46,7 @@ Create a team, select Invite and share the code with another player. They can en
 
 ## Primary sport
 
-Register with Badminton and open Home or Discover. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
+Register with Badminton and open Home. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
 
 ## Switch sports
 
@@ -70,7 +70,7 @@ Each captain nominates one player in Profile. Each nominee chooses Review & conf
 
 ## Competitions and seasons
 
-As admin, open Competitions. Choose a sport and format, a competition name, a season name, and inclusive Dubai dates. Reuse the same competition name and format for a separate season. Registration opens on creation. Players open Competitions from Profile or Discover for the active sport. Club captains enter Football, Basketball or Cricket teams. Tennis and Badminton accept individual entrants and doubles partners. Use a partner code for doubles. The partner must accept before the admin can approve the entry.
+As admin, open Competitions. Choose a sport and format, a competition name, a season name, and inclusive Dubai dates. Reuse the same competition name and format for a separate season. Registration opens on creation. Players open Competitions from the main navigation for the active sport. Club captains enter Football, Basketball or Cricket teams. Tennis and Badminton accept individual entrants and doubles partners. Use a partner code for doubles. The partner must accept before the admin can approve the entry.
 
 Approve 2–32 entrants and start the season. Registration locks. Draws follow application order. For a league each entrant plays every other entrant once. For a tournament the highest seeds receive any first-round byes. Admin assigns a venue, Dubai time, duration and price per fixture. A manager confirms the facility in Schedule. If rejected, expired or cancelled, assign the fixture again from Competitions.
 
@@ -78,8 +78,8 @@ For club fixtures nominate players in the season fixture. Singles and doubles en
 
 ## Rankings and achievements
 
-Choose Rankings & achievements from Profile, Discover or Competitions. The active identity determines the sport. Each format has a rolling 90-day board and separate season boards. Players, clubs and doubles pairs qualify after five verified matches in the chosen format and period. A short season can therefore have final standings without ranked players. Singles have no team board.
+Choose Rankings in the main navigation. Tap the header avatar to open Profile. The local demo offers ten fictional profiles for each sport. Expand a player to see their rating and statistics. Select Verified to see actual competitive records. The active identity determines the sport. Each format has a rolling 90-day board and separate season boards. Players, clubs and doubles pairs qualify after five verified matches in the chosen format and period. A short season can therefore have final standings without ranked players. Singles have no team board.
 
 After a competition game ends, a different authorized official can open the match through Matches or Assignments and choose Verify for rankings. The scorer cannot verify the same score. The ranking review queue lists eligible fixtures. Profile XP and the season table still follow the existing published score workflow. Casual games, team friendlies, pending results and unchecked players do not earn competition credit.
 
-Check the counted fixture list and open an earned achievement to see its evidence. Competition level 1 starts with the first verified match. Each additional level takes five wins worth of competition points. Lifetime awards and levels are specific to this sport across formats. Switch identities to see an independent record.
+Check the counted fixture list and open an earned achievement to see its evidence. All new identities start at Beginner. XP still accrues independently and does not promote players. Lifetime awards remain specific to the active sport. Switch identities to see an independent record.

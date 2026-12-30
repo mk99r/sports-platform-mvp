@@ -1,11 +1,12 @@
 // Rebuild from the authoritative competition result and confirmed lineup on each read.
 // v1: the outcome belongs to the side. Individual credit additionally needs check-in.
+import { leaderboard, samples } from "./players.mjs";
 const policy = Object.freeze({ version: 1, days: 90, minimum: 5 });
 const rowsSQL = `
 select m.id game,m.starts,m.ends,m.sport_id sport,m.format,c.side_size size,
  s.id season,s.name season_name,s.rules,co.name competition,
  r.ranking_verified_at verified,r.a,r.b,r.decider,
- l.side,i.id identity,p.name,p.active and p.role='player' as active,ps.goals,
+ l.side,i.id identity,i.player_tier,ps.assists,p.name,p.active and p.role='player' as active,ps.goals,
  e.club,e.applicant,e.partner,e.name entrant,coalesce(t.name,e.name) team,
  (s.status='Completed' and co.kind='Tournament' and not exists
  (select 1 from season_fixtures later where later.season=s.id and later.round_no>f.round_no)) as final
@@ -136,11 +137,8 @@ function progress(history, goals) {
     });
   }
   const counts = [played, wins, played, best, wins, champion, scored];
-  const step = 5 * (history[0]?.rules.win || 1);
+
   return {
-    level: played ? 1 + Math.floor(points / step) : 0,
-    step,
-    remaining: step - (points % step),
     played,
     wins,
     points,
@@ -174,6 +172,22 @@ export function projectRankings(rows, sport, identity, teams, now) {
       else if (who === identity) pending.push(evidence(row));
     }
   }
+  const people = [];
+  for (const [id, entries] of group(verified, (r) => r.identity)) {
+    const first = entries[0];
+    if (!first.active) continue;
+    const outcomes = entries.map((row) => result(row).outcome);
+    people.push({
+      name: shortName(first.name),
+      mine: id === identity,
+      tier: first.player_tier,
+      played: entries.length,
+      wins: outcomes.filter((x) => x === "Win").length,
+      draws: outcomes.filter((x) => x === "Draw").length,
+      goals: entries.reduce((n, x) => n + (x.goals || 0), 0),
+      assists: entries.reduce((n, x) => n + (x.assists || 0), 0),
+    });
+  }
   const history = verified.filter((r) => r.identity === identity);
   const boards = [];
   for (const size of sport.side_sizes) {
@@ -206,6 +220,10 @@ export function projectRankings(rows, sport, identity, teams, now) {
     for (const [season, list] of bySeason) boards.push(make(season, list));
   }
   return {
+    players: leaderboard(people, sport.records_goals),
+    demo: !process.env.DATABASE_URL
+      ? leaderboard(samples(sport.name), sport.records_goals)
+      : [],
     policy,
     cutoff,
     now,
@@ -216,7 +234,7 @@ export function projectRankings(rows, sport, identity, teams, now) {
 }
 export async function rankings({ one, all }, identity, teams) {
   const sport = await one(
-    "select id,side_sizes,records_goals from sports where id=$1",
+    "select id,name,side_sizes,records_goals from sports where id=$1",
     identity.sport,
   );
   return projectRankings(

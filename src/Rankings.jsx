@@ -1,3 +1,4 @@
+import { PlayerBoard } from "./PlayerBoard";
 import React, { useState, useEffect } from "react";
 import {
   Award,
@@ -15,16 +16,8 @@ import "./rankings.css";
 const icons = [Flag, Trophy, Medal, Flame, Star, Award, Target];
 const average = (r) => (r.points / r.played).toFixed(2);
 export function RankingLink({ db, go, run }) {
-  const { progress, boards } = db.rankings;
-  const ranks = boards
-    .filter((b) => !b.season)
-    .flatMap((b) =>
-      b.players.ranked
-        .filter((r) => r.mine)
-        .map((r) => ({ rank: r.rank, size: b.size })),
-    )
-    .sort((a, b) => a.rank - b.rank);
-  const top = ranks[0];
+  const { progress, players } = db.rankings;
+  const top = players.find((p) => p.mine);
   return (
     <button
       className="competitionLink rankLink"
@@ -38,7 +31,7 @@ export function RankingLink({ db, go, run }) {
         Rankings & achievements
         <small>
           {top
-            ? "#" + top.rank + " · " + top.size + "v" + top.size
+            ? "#" + top.rank + " · " + top.points + " pts"
             : progress.played + " verified games"}{" "}
           · {progress.awards.filter((a) => a.proof).length}/
           {progress.awards.length} earned
@@ -114,6 +107,8 @@ export function Rankings({ db, open, go, refresh }) {
         : "Teams";
   return (
     <div className="rankHub">
+      <PlayerBoard db={db} />
+      <h2>Competition records</h2>
       <div className="rankFilters">
         <label>
           {me.identity.name}
@@ -288,32 +283,6 @@ export function Rankings({ db, open, go, refresh }) {
               {label}
             </div>
           ))}
-        </div>
-        <div className="rankMe">
-          <strong>
-            {progress.level
-              ? "Competition level " + progress.level
-              : "Unlock competition level 1"}
-          </strong>
-          {progress.level > 0 ? (
-            <>
-              <progress
-                aria-label="Competition level progress"
-                value={progress.step - progress.remaining}
-                max={progress.step}
-              />
-              <p>
-                {progress.remaining} more points to level {progress.level + 1}.
-                Each level takes {progress.step} points, equal to five wins.
-              </p>
-            </>
-          ) : (
-            <p>
-              Play one verified competition match to start. Then earn a level
-              for every five wins’ worth of points. This doesn’t change your XP
-              tier.
-            </p>
-          )}
         </div>
         {progress.awards.map(({ name, description, goal, count, proof }, k) => {
           const Icon = icons[k];

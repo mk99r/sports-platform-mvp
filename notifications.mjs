@@ -29,16 +29,8 @@ export async function inbox(all, me, identity, ranking) {
     const milestones = progress.awards
       .filter((a) => a.proof)
       .map((a) => ["award:" + a.name, "Achievement earned · " + a.name]);
-    if (progress.level)
-      milestones.push([
-        "level:" + progress.level,
-        "Competition level " + progress.level + " reached",
-      ]);
-    if (me.progress.tier !== "Rookie")
-      milestones.push([
-        "tier:" + me.progress.tier,
-        me.progress.tier + " tier reached · " + me.progress.points + " XP",
-      ]);
+    const xp = Math.floor(me.progress.points / 25) * 25;
+    if (xp) milestones.push(["xp:" + xp, xp + " XP milestone reached"]);
     for (const [key, text] of milestones)
       await all(
         "insert into notifications(player,identity_id,topic,message,event_key) values($1,$2,'Progress',$3,$4) on conflict(player,event_key) do nothing",

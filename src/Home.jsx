@@ -154,6 +154,54 @@ function Toolbar({ db, filters, update }) {
                 ["yes", "Open spots only"],
               ]}
             />
+            <details>
+              <summary>More filters</summary>
+              <Field
+                optional
+                name="date"
+                type="date"
+                label="Date"
+                value={filters.date}
+              />
+              <Field
+                optional
+                name="from"
+                type="time"
+                label="From"
+                value={filters.from}
+              />
+              <Field
+                optional
+                name="until"
+                type="time"
+                label="Until"
+                value={filters.until}
+              />
+              <Field
+                optional
+                name="format"
+                label="Format"
+                value={filters.format}
+                items={[
+                  ["", "Any format"],
+                  ...new Set(
+                    db.games
+                      .filter((g) => !g.challenge && g.format)
+                      .map((g) => g.format),
+                  ),
+                ]}
+              />
+              <Field
+                optional
+                name="location"
+                label="Location"
+                value={filters.location}
+                items={[
+                  ["", "All locations"],
+                  ...new Set(db.venues.map((v) => v.location)),
+                ]}
+              />
+            </details>
             <div className="sheetActions">
               <button
                 type="button"
@@ -211,7 +259,9 @@ function Calendar({ days, selected, onSelect }) {
               aria-pressed={selected === key}
               onClick={() => onSelect(key)}
             >
-              <span>{i === 0 ? "Today" : label.slice(0, 3)}</span>
+              <span>
+                {key === date(Date.now()) ? "Today" : label.slice(0, 3)}
+              </span>
               <b>{label.slice(4)}</b>
             </button>
           );
@@ -336,6 +386,8 @@ export function Home({ db, open, selection, setSelection }) {
   }, [today, sport, selection.filters]);
   const filters = selection.filters || {};
   const set = (patch) => setSelection((prev) => ({ ...prev, ...patch }));
+  if (filters.date)
+    days.splice(0, days.length, Date.parse(filters.date + "T00:00:00+04:00"));
   const groups = new Map(days.map((t) => [date(t), []]));
   const bookings = new Map(
     db.bookings.filter((b) => b.status !== "Cancelled").map((b) => [b.game, b]),
@@ -346,7 +398,11 @@ export function Home({ db, open, selection, setSelection }) {
     const start = Date.parse(g.starts);
     if (
       start <= now ||
-      start >= days[0] + 14 * dayMs ||
+      !groups.has(date(start)) ||
+      (filters.from && time(start) < filters.from) ||
+      (filters.until && time(start) > filters.until) ||
+      (filters.location && filters.location !== g.location) ||
+      (filters.format && filters.format !== g.format) ||
       !g.available ||
       !["Open", "Confirmed"].includes(g.status)
     )
@@ -393,7 +449,11 @@ export function Home({ db, open, selection, setSelection }) {
           </button>
         ))}
       </div>
-      <Calendar days={days} selected={selected} onSelect={jumpTo} />
+      <Calendar
+        days={days}
+        selected={filters.date || selected}
+        onSelect={jumpTo}
+      />
       <div className="feedTitle">
         <h1>Upcoming matches</h1>
         <small aria-live="polite">
@@ -408,7 +468,11 @@ export function Home({ db, open, selection, setSelection }) {
         return (
           <div className="dayGroup" data-day={date(t)} key={t}>
             <h2>
-              {t === days[0] ? "Today · " : t === days[1] ? "Tomorrow · " : ""}
+              {date(t) === today
+                ? "Today · "
+                : date(t) === date(now + dayMs)
+                  ? "Tomorrow · "
+                  : ""}
               {day(t)}
             </h2>
             {sharedVenue && (

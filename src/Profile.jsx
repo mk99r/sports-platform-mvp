@@ -40,7 +40,7 @@ function weeklyStreak(results, today) {
   return streak;
 }
 function Summary({ me, photo, results, today }) {
-  const { tier, points, minimum, next, awards } = me.progress;
+  const { tier, points, awards } = me.progress;
   const streak = weeklyStreak(results, today);
   return (
     <>
@@ -115,25 +115,7 @@ function Summary({ me, photo, results, today }) {
         </div>
       </dl>
       <div className="xpTrack">
-        {next ? (
-          <>
-            <div>
-              <span>
-                {next.points - points} XP to {next.tier}
-              </span>
-              <small>
-                {points} / {next.points}
-              </small>
-            </div>
-            <progress
-              aria-label={"Progress to " + next.tier}
-              value={points - minimum}
-              max={next.points - minimum}
-            />
-          </>
-        ) : (
-          <b>Top tier reached</b>
-        )}
+        <p>{me.progress.levels.join(" / ")}</p>
         <details>
           <summary>How streaks and XP work</summary>
           <p>
@@ -149,6 +131,8 @@ function Summary({ me, photo, results, today }) {
 }
 
 function Record({ stats, sport }) {
+  const goals = stats.reduce((n, s) => n + (s.goals || 0), 0),
+    assists = stats.reduce((n, s) => n + (s.assists || 0), 0);
   const count = (outcome) => stats.filter((s) => s.outcome === outcome).length;
   return (
     <>
@@ -167,6 +151,23 @@ function Record({ stats, sport }) {
           </div>
         ))}
       </div>
+      {sport === "Football" && (
+        <div
+          className="recordStats"
+          style={{ gridTemplateColumns: "repeat(3,1fr)" }}
+        >
+          {[
+            ["Goals", goals],
+            ["Assists", assists],
+            ["G/A", goals + assists],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <span>{label}</span>
+              <b>{value}</b>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -240,6 +241,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
       <div className="bioCard">
         <SportSwitcher db={db} run={run} />
         <Summary me={me} photo={photo} results={results} today={date(now)} />
+        <Record stats={stats} sport={me.identity.name} />
         <details className="editProfile" open={setup}>
           <summary>
             <Pencil />
@@ -317,7 +319,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
           Competitions <ChevronRight />
         </button>
         <RankingLink db={db} go={go} run={run} />
-        <Record stats={stats} sport={me.identity.name} />
+
         <div className="bookedGames">
           <h2>Booked matches</h2>
           {booked.length ? (

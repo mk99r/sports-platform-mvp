@@ -57,7 +57,7 @@ Run `npm run verify` after installation with Edge available. This builds product
 
 After 001, apply `supabase/migrations/002_racket_sports.sql` once on hosted PostgreSQL. Existing installations should run only the new migration. It enables Badminton and Tennis and retires the default for the old self-reported profile skill. PGlite applies it automatically, tracking completion in schema_migrations. Only the local Kick Sports demo receives sample courts and doubles matches.
 
-The API derives tiers on each read through progression.mjs. Each checked-in, confirmed participant with a completed match, recorded result and participation statistics earns 10 XP plus 5 for a win or 2 for a draw. Thresholds are Rookie 0, Regular 30, Contender 100, Pro 250 and Elite 500. Legacy skill labels have no influence. These tiers measure cumulative experience across sports, independently of event difficulty. This uses the existing official score submission workflow. A separate independent verification workflow is still pending.
+XP is calculated from checked-in results for the relevant sport identity. Player tiers are now separate from XP. See migration 013 below.
 
 After migration 002, apply `supabase/migrations/003_player_identity.sql` once on hosted PostgreSQL before deploying the updated API. Local PGlite runs it automatically.
 
@@ -121,7 +121,7 @@ Back up hosted PostgreSQL and apply supabase/migrations/011_notifications.sql on
 
 The bell totals unread alerts across owned identities and the account. Only the active sport and shared messages are returned. Selecting a sport changes the session identity. Account contains casual bookings and unassigned history. Each identity can mute new alerts independently. Muting leaves existing messages, invitations and booking obligations intact. Read actions check the recipient and current identity.
 
-Reminders are generated at refresh within 24 hours of confirmed bookings and expire at the start, cancellation or completion. Achievement, tier and level notices are generated when viewing the corresponding identity and deduplicated by milestone. Notices record events. Rankings remain authoritative after a review or correction. The player app refreshes on focus and every minute when visible. No email, SMS or background device push is configured.
+Reminders are generated at refresh within 24 hours of confirmed bookings and expire at the start, cancellation or completion. Achievement and XP notices are generated when viewing the corresponding identity and deduplicated by milestone. Notices record events. Rankings remain authoritative after a review or correction. The player app refreshes on focus and every minute when visible. No email, SMS or background device push is configured.
 
 ## Pilot closeout after Phase 8
 
@@ -133,3 +133,13 @@ Apply 012_pilot.sql after 011 on hosted installations. Start with a backup and p
 - Local checkout remains simulated. Network PostgreSQL rejects simulated checkout and early scoring unless DEMO_MODE=true is explicitly set for an isolated demonstration. There is no live payment provider.
 - Run npm run verify for the in-memory API and browser suite. For npm run test:postgres supply PILOT_TEST_DATABASE_URL pointing to a dedicated disposable database named playra_test with schema creation permission. Never reuse the application database. The test applies the migrations in a unique schema, verifies disabled checkout rollback, races two real connections, checks payment and identity linkage, and drops the test schema.
 - Before live onboarding, validate the hosted environment, least-privilege database roles, shared authentication limits, elevated-user MFA, account recovery delivery, private media access, monitoring, load, backup recovery and provider reconciliation. Local verification does not certify these production controls.
+
+## Player points and football contributions
+
+Apply 013_player_points.sql after 012 before deploying the server and client together. Local startup applies it once. Existing identities retain XP and history. The replacement tier starts at Beginner. Amateur, Semi-Pro, Pro and Superstar are reserved for later progression. Users cannot set their tier. There is no automatic promotion.
+
+Football scoring records assists by booking alongside goals. Old records default to zero recorded assists. G/A is computed from goals plus assists. The server rejects per-player contributions or team assist totals above the team score. It cannot identify individual goal events from aggregate totals.
+
+The all-format player board uses verified competition results in the active sport. Rating is the rounded percentage of wins plus half draws, with one win and one loss added to stabilize small samples. Points equal rating plus 2 per game, 5 per win and 2 per draw. Football adds 3 per goal and 2 per assist. Equal scores share a position. Existing format and period tables remain under Competition records. These are provisional weights.
+
+The local demo loads read-only fixtures from players.mjs and a generated portrait atlas in public/players.jpg. These 50 fictional profiles do not create logins, transactions or match history. Network database mode omits demo rankings.

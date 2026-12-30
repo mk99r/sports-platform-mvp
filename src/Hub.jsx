@@ -117,7 +117,7 @@ export function Venues({ db, go }) {
       <button
         key={v.id}
         className="venueCard"
-        onClick={() => go("Play", "", { venue: v.id })}
+        onClick={() => go("Home", "", { venue: v.id })}
       >
         <Shield />
         <span>
