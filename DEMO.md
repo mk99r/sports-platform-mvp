@@ -151,3 +151,9 @@ After venue approval, open Teams and expand Lineups. Nominees confirm a free pla
 For a competitive individual game or a team challenge, check players in on both sides as the assigned official. After the scheduled end, record the sport-specific statistics and publish the result. Open Profile to see the pending result in match history. A separate manager or admin can open Matches → Ranking reviews and verify the score. The scorer cannot approve their own submission.
 
 Open the verified game for its match report. Check Rankings for player evidence and Teams → Team rankings for eligible club results. A standalone game never changes league standings. In an appeal, review the status in the game details. Corrected scores require independent verification again.
+
+## Phase 8 walkthrough
+
+Request a time in Play. As venue manager, open Needs attention, review preferred times and publish an individual game for the same venue, sport and start. Return to the requesting identity and open Notifications, then View match. The player still chooses whether to book or join a waitlist.
+
+For a team fixture, accept a challenge and use Review fixture requests in the manager queue. Schedule the fixture and nominate a teammate. The teammate can open View match from the nomination, review their place and confirm. The prompt clears after confirmation. Check the official's assignments after play and use a different authorized reviewer for competitive credit.

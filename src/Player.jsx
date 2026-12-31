@@ -147,7 +147,8 @@ export function Player({
   useEffect(() => {
     const timer = setInterval(
       refresh,
-      view === "Challenges" ||
+      view === "Notifications" ||
+        view === "Challenges" ||
         view === "Teams" ||
         view === "Play" ||
         view === "Details"
@@ -161,17 +162,19 @@ export function Player({
     };
   }, [refresh, view]);
   const unread = counts.reduce((sum, c) => sum + c.total, 0);
-  const challengeCount = db.challenges.filter(
-    (c) =>
-      !c.fixture &&
-      ((c.status === "Proposed" &&
-        me.teams.some(
-          (t) => (t.role === "Captain" || t.can_challenge) && t.id === c.guest,
-        )) ||
-        (c.status === "Open" &&
-          Date.parse(c.starts) > Date.now() &&
-          c.lineup.some((l) => l.self && !l.confirmed))),
-  ).length;
+  const challengeCount =
+    db.challenges.filter(
+      (c) =>
+        !c.fixture &&
+        ((c.status === "Proposed" &&
+          me.teams.some(
+            (t) =>
+              (t.role === "Captain" || t.can_challenge) && t.id === c.guest,
+          )) ||
+          (c.status === "Open" &&
+            Date.parse(c.starts) > Date.now() &&
+            c.lineup.some((l) => l.self && !l.confirmed))),
+    ).length + db.searches.filter((o) => o.managed && o.requests.length).length;
   const teamCount = me.community.requests.filter(
     (r) =>
       r.status === "Pending" &&

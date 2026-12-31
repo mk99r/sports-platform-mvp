@@ -219,3 +219,11 @@ No schema migration. Back up before deploying the server and client. Startup rec
 The assigned scoring official checks attendance on both sides and submits the score and player statistics. The profile shows recorded totals immediately and labels unverified history. A different authorized official who did not participate may verify after the scheduled end. Pending appeals suspend credit. Corrections clear verification and require a new review. Withdrawal removes ranking credit and policy 2 XP. Do not manually edit the stored tier.
 
 Standalone games use the same five sport scoring policies as competitions. Confirmed, checked-in identity bookings with submitted statistics count toward player reports, badges, rating, progression and rankings. Both sides must qualify. Team credit requires the scheduled challenge and matching original side and roster membership. Each eligible club counts once per game, even when multiple players checked in. Individual games cannot award credit to a player's current club. Season filters include only the corresponding season. Individual formats use explicit balanced labels such as 5v5 when present, otherwise half of even capacity. Odd capacity without a recognized label and uneven formats appear under Other formats.
+
+## Phase 8 operational checks
+
+Needs attention appears on Overview, Assignments and Notifications when tasks exist. It uses the current operator's visible matches and permissions. Open the match to review attendance, assign an official, close a friendly, submit a score or verify a result. The queue grants no extra permissions.
+
+Player alerts reconcile on state refresh. They are in-app only and respect sport notification preferences. Time requests do not reserve capacity. Nomination prompts expire at the booking deadline or clear when no longer actionable. No schema or historical credit changes are required.
+
+Before a hosted rollout, build the container and run the pilot tests against a disposable migrated PostgreSQL database. The static container test checks module inclusion only.

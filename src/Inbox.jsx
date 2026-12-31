@@ -139,7 +139,7 @@ export function Inbox({ db, run, go, children }) {
                 Competitions: "Tournaments",
                 Bookings: "My matches",
               }[n.topic];
-        const visit = () => go(target, n.game || "");
+        const visit = () => go(target, target === "Details" ? n.game : "");
         return (
           <section key={n.id} className={n.read_at ? "seen" : "fresh"}>
             <small>

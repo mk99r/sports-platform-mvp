@@ -1035,7 +1035,9 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
     for (const a of await all(
       "select id from profiles where role='admin' and active",
     ))
-      await notify(a.id, g.sport + " · Score appeal · " + label);
+      await notify(a.id, g.sport + " · Score appeal · " + label, {
+        game: g.id,
+      });
     return {};
   }
   if (action === "ranking.verify" || action === "ranking.withdraw") {
@@ -1264,7 +1266,7 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
       if (nomination)
         await save("challenge_lineup", { booking: booking.id }, nomination.id);
       if (g.count + 1 === g.capacity)
-        await notify(g.creator, "Match full • " + label);
+        await notify(g.creator, "Match full • " + label, { game: g.id });
     }
     await notify(
       me.id,

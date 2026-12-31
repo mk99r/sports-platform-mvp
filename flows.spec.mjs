@@ -1,6 +1,37 @@
 import { analyze, badges } from "./analytics.mjs";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+test("container includes local runtime imports and build inputs", () => {
+  const read = (file) => readFileSync(file, "utf8");
+  const allowed = new Set(read(".dockerignore").split(/\r?\n/));
+  const [, build, runtime] = read("Dockerfile").split(/^FROM /m);
+  const inputs = (stage) =>
+    new Set(
+      stage
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("COPY "))
+        .flatMap((line) => line.split(/\s+/).slice(1, -1)),
+    );
+  const modules = inputs(runtime);
+  const seen = new Set();
+  function visit(file) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    expect(modules.has(file), file).toBeTruthy();
+    expect(allowed.has("!" + file), file).toBeTruthy();
+    for (const [, dep] of read(file).matchAll(
+      /(?:from\s+|import\s*\(?\s*)["']\.\/([^"']+\.mjs)["']/g,
+    ))
+      visit(dep);
+  }
+  visit("server.mjs");
+  for (const file of inputs(build)) {
+    if (file.endsWith(".mjs"))
+      expect(allowed.has("!" + file), file).toBeTruthy();
+  }
+});
 test("verified leaderboard calculations and evidence", () => {
   execFileSync(process.execPath, ["rankings.test.mjs"], { stdio: "inherit" });
 });
@@ -701,7 +732,8 @@ test("two captains and venue confirm a private team fixture", async ({
     "Awaiting venue",
   );
   await manager.goto("/");
-  await click(manager, "Schedule");
+  await manager.locator(".workQueue summary").click();
+  await click(manager, "Review fixture requests");
   await click(manager, "Schedule fixture");
   await expect(manager.getByText("Fixture scheduled")).toBeVisible();
   await page.reload();
@@ -728,7 +760,14 @@ test("two captains and venue confirm a private team fixture", async ({
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await click(p, "Review & confirm");
+    if (p === page) {
+      await click(p, "Notifications");
+      await p
+        .locator(".inboxFeed section")
+        .filter({ hasText: "Confirm your place" })
+        .getByRole("button", { name: /View match/ })
+        .click();
+    } else await click(p, "Review & confirm");
     await click(p, "Review my place");
     await click(p, "Confirm & pay AED 20");
     await expect(p.getByText(/Booking reference/)).toBeVisible();
@@ -1137,7 +1176,11 @@ test("primary community and casual booking notice", async ({ page }) => {
   await click("Filter matches");
   await page.locator("[name=classification]").selectOption("Friendly");
   await click("Apply filters");
-  await page.locator(".matchStrip").first().click();
+  await page
+    .locator(".matchStrip")
+    .filter({ hasText: /spots? open/ })
+    .first()
+    .click();
   await click("Switch to Tennis");
   await expect(page.locator(".casualNotice")).toHaveCount(0);
   await click("Play");
@@ -1242,13 +1285,30 @@ test("time requests stay with one sport and inform venue scheduling without book
   await manager.locator("[name=status]").selectOption("Open");
   await manager.getByRole("button", { name: "Save slot" }).click();
   await expect(manager.getByText("Saved", { exact: true })).toBeVisible();
+  const alerts = async () =>
+    (await api(page, "state")).notes.filter((n) =>
+      n.message.startsWith("Requested time published"),
+    );
+  expect(await alerts()).toHaveLength(0);
   await api(page, "identity.switch", { identity: expectedIdentity });
   await page.reload();
+  expect(await alerts()).toHaveLength(1);
+  await page
+    .getByRole("button", { name: "Notifications", exact: true })
+    .click();
+  await page
+    .locator(".inboxFeed section")
+    .filter({ hasText: "Requested time published" })
+    .getByRole("button", { name: /View match/ })
+    .click();
+  await expect(page.getByText(/Requested friendly/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Play", exact: true }).first().click();
   await page.locator(".playInterest summary").click();
   await expect(page.locator(".requestLine")).toContainText("View game");
   expect((await api(page, "state")).bookings).toHaveLength(0);
   await page.getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(page.locator(".requestLine")).toHaveCount(0);
+  expect(await alerts()).toHaveLength(0);
   expect((await api(manager, "state")).interest).toHaveLength(0);
   await manager.close();
 });

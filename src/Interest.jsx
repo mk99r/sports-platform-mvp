@@ -79,6 +79,15 @@ export function Requests({ db, run, open, selected, venue }) {
     </details>
   );
 }
+export function hasPublishedGame(games, r) {
+  return games.some(
+    (g) =>
+      g.published_individual &&
+      g.venue === r.venue &&
+      g.sport_id === r.sport &&
+      g.starts === r.starts,
+  );
+}
 export function Demand({ db, schedule }) {
   if (!db.interest.length) return null;
   return (
@@ -116,13 +125,7 @@ export function Demand({ db, schedule }) {
                 Date.parse(g.ends) > start,
             ),
         );
-        const published = db.games.some(
-          (g) =>
-            g.published_individual &&
-            g.venue === r.venue &&
-            g.sport_id === r.sport &&
-            g.starts === r.starts,
-        );
+        const published = hasPublishedGame(db.games, r);
         return (
           <div
             className="requestLine"

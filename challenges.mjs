@@ -618,11 +618,6 @@ export async function challengeAction(
       side,
       g.side_size,
     );
-    await tell(
-      all,
-      [member.identity_id],
-      "Confirm your place in Teams · " + g.format,
-    );
   }
   await audit({ game: g.id, club, member: d.member, entry: d.entry });
   return {};
@@ -660,12 +655,6 @@ export async function prepareFixture({ one, all, save, check }, me, d) {
       "Entrant has another fixture at that time.",
     );
     await save("challenges", { status: "Scheduled" }, c.id);
-    await tell(
-      all,
-      ids,
-      "Confirm your place in Tournaments · " + title(c),
-      "Competitions",
-    );
     return { ...c, people };
   }
   const targets = await captains(all, c, check);

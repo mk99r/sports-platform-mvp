@@ -1,4 +1,4 @@
-import { Demand } from "./Interest";
+import { Demand, hasPublishedGame } from "./Interest";
 import { Competitions } from "./Competitions";
 import { VenueChallenges } from "./Challenges";
 import { MatchDesk } from "./MatchDesk";
@@ -80,21 +80,31 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
     : { Assignments: CalendarDays };
   const view = page || Object.keys(nav)[0];
   useEffect(() => {
-    if (view !== "Schedule" || edit) return;
+    if (
+      ![
+        "Schedule",
+        "Overview",
+        "Assignments",
+        "Matches",
+        "Notifications",
+      ].includes(view) ||
+      edit
+    )
+      return;
     const timer = setInterval(refresh, 15000);
     return () => clearInterval(timer);
   }, [view, edit, refresh]);
   const game = (id) => games.find((x) => x.id === id),
     g = game(selected),
-    my = (id) =>
-      bookings.find((b) => b.game === id && b.status !== "Cancelled"),
     today = date(Date.now());
   const future = games.filter(
     (x) =>
       !["Completed", "Cancelled"].includes(x.status) &&
       Date.parse(x.ends) > Date.now(),
   );
-  const upcoming = future.filter((x) => my(x.id));
+  const upcoming = future.filter(
+    (x) => x.kind === "Match" && (owner || x.referee === me.id),
+  );
   const open = (x) => go("Details", x.id);
   const filter = (k, label, items, type = "text") => (
     <Field
@@ -178,6 +188,9 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
           <section key={n.id}>
             {n.message}
             <small> {day(n.created_at)}</small>
+            {n.game && game(n.game) && (
+              <button onClick={() => open(game(n.game))}>View match</button>
+            )}
             {!n.read_at && (
               <button onClick={() => run("inbox.read", { ids: [n.id] })}>
                 Mark read
@@ -327,6 +340,48 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
       ) &&
       Date.parse(g.ends) <= Date.now(),
   );
+  const tasks = [];
+  if (["Overview", "Assignments", "Notifications"].includes(view)) {
+    if (owner && db.interest.some((r) => !hasPublishedGame(games, r)))
+      tasks.push({ label: "Review preferred times", page: "Schedule" });
+    if (owner && db.challenges.some((c) => c.status === "Accepted"))
+      tasks.push({ label: "Review fixture requests", page: "Schedule" });
+    const pending = new Set(review.map((g) => g.id));
+    for (const match of games) {
+      if (
+        match.kind !== "Match" ||
+        match.status === "Cancelled" ||
+        (!owner && match.referee !== me.id)
+      )
+        continue;
+      const ended = Date.parse(match.ends) <= Date.now();
+      const competitive = match.classification === "Competitive";
+      let label;
+      if (match.status === "Completed") {
+        if (pending.has(match.id) && (owner || me.can_score))
+          label = "Verify result";
+      } else if (match.status === "Draft") {
+        if (!owner && me.can_publish && !match.challenge && !ended)
+          label = "Publish draft";
+      } else if (competitive && owner && !match.referee)
+        label = "Assign referee";
+      else if (ended && !competitive) label = "Close friendly";
+      else if (
+        ended &&
+        match.referee === me.id &&
+        (owner || me.can_score) &&
+        ["Confirmed", "In progress"].includes(match.status)
+      )
+        label = "Record final score";
+      else if (
+        owner &&
+        match.status === "Open" &&
+        match.count >= match.capacity
+      )
+        label = "Review full match";
+      if (label) tasks.push({ label, match });
+    }
+  }
   if (view === "Assignments" || view === "Matches")
     body = (
       <>
@@ -927,6 +982,26 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
             </button>
           </div>
         </header>
+        {!!tasks.length && (
+          <details className="workQueue">
+            <summary>Needs attention ({tasks.length})</summary>
+            {tasks.map(({ label, match, page }) => (
+              <button
+                key={match?.id || label}
+                className="line"
+                onClick={() => (match ? open(match) : go(page))}
+              >
+                <b>{label}</b>
+                {match && (
+                  <small>
+                    {match.sport} / {match.format} / {day(match.starts)}{" "}
+                    {time(match.starts)}
+                  </small>
+                )}
+              </button>
+            ))}
+          </details>
+        )}
         {body}
       </main>
       {toast}

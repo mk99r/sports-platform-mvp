@@ -25,6 +25,38 @@ export async function inbox(all, me, identity, ranking) {
  on conflict(player,event_key) do nothing`,
       me.id,
     );
+    // Reconcile actionable notices across identities. Reading a notice never reserves a spot.
+    await all(
+      `with actions as (
+ select i.id identity_id,m.id game,'Bookings' topic,'Requested time published - '||s.name||' at '||v.name||' - '||
+ to_char(m.starts at time zone 'Asia/Dubai','DD Mon HH24:MI')||' GST. Check availability.' message,
+ 'interest:'||r.id||':'||m.id event_key,m.deadline expires_at
+ from play_interest r join sport_identities i on i.id=r.identity_id
+ join matches m on m.sport_id=i.sport and m.starts=r.starts
+ join facilities f on f.id=m.facility and f.venue=r.venue
+ join venues v on v.id=f.venue join sports s on s.id=i.sport
+ where i.player=$1 and v.active and s.active and f.active and m.published_individual
+ and m.status in ('Open','Confirmed') and m.deadline>now()
+ and not exists(select 1 from bookings b where b.player=$1 and b.game=m.id and b.status in ('Waiting','Confirmed'))
+ union all
+ select i.id,m.id,case when c.fixture is null then 'Challenges' else 'Competitions' end,
+ 'Confirm your place - '||m.format||' - '||to_char(m.starts at time zone 'Asia/Dubai','DD Mon HH24:MI')||' GST',
+ 'nomination:'||l.id,m.deadline
+ from challenge_lineup l join sport_identities i on i.id=l.identity_id
+ join matches m on m.id=l.game and m.sport_id=i.sport join challenges c on c.id=m.challenge
+ left join club_members cm on cm.id=l.member
+ where i.player=$1 and cm.left_at is null and l.booking is null and m.status='Open' and m.deadline>now()
+ ), expired as (
+ update notifications n set expires_at=now() where n.player=$1 and n.expires_at>now()
+ and (n.event_key like 'interest:%' or n.event_key like 'nomination:%')
+ and not exists(select 1 from actions a where a.event_key=n.event_key)
+ )
+ insert into notifications(player,identity_id,game,topic,message,event_key,expires_at)
+ select $1,identity_id,game,topic,message,event_key,expires_at from actions
+ on conflict(player,event_key) do update set expires_at=excluded.expires_at,message=excluded.message
+ where notifications.expires_at is distinct from excluded.expires_at or notifications.message is distinct from excluded.message`,
+      me.id,
+    );
     const progress = ranking.progress;
     const milestones = progress.awards
       .filter((a) => a.proof)
