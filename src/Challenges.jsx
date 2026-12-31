@@ -3,6 +3,13 @@ import { Form, Field } from "./ui";
 import { date, time, day, money, options } from "./domain";
 import "./challenges.css";
 
+function held(c) {
+  return (
+    c.hold_until &&
+    Date.parse(c.hold_until) > Date.now() &&
+    ["Proposed", "Accepted"].includes(c.status)
+  );
+}
 function Terms({ c }) {
   return (
     <>
@@ -11,7 +18,7 @@ function Terms({ c }) {
       </b>
       <small>
         {c.classification} · {c.sport_name} · {c.side_size}v{c.side_size} ·{" "}
-        {money(c.price)} per player
+        {c.team_payment === "Free" ? "Free" : money(c.price) + " per player"}
       </small>
       <small>
         {day(c.starts)} · {time(c.starts)}–{time(c.ends)} GST
@@ -20,6 +27,19 @@ function Terms({ c }) {
         {c.venue_name}
         {c.pitch && " · " + c.pitch}
       </small>
+      {["Proposed", "Accepted"].includes(c.status) && (
+        <small>
+          {held(c)
+            ? "Slot held until " +
+              day(c.hold_until) +
+              " " +
+              time(c.hold_until) +
+              " GST"
+            : c.hold_until
+              ? "Hold expired · Availability must be checked again"
+              : "Time proposed · No reservation"}
+        </small>
+      )}
     </>
   );
 }
@@ -49,6 +69,7 @@ export function VenueChallenges({ db, run, go }) {
               items={options(
                 db.facilities.filter(
                   (f) =>
+                    (!held(c) || f.id === c.held_facility) &&
                     f.active &&
                     f.venue === c.venue &&
                     f.sport === c.sport &&
@@ -109,6 +130,9 @@ function Proposal({ db, run }) {
   const [mode, setMode] = React.useState(
     me.opponents.length ? "Invite a team" : "Open challenge",
   );
+  const [venue, setVenue] = React.useState("");
+  const policy =
+    me.challengeVenues.find((v) => v.id === venue) || me.challengeVenues[0];
   const [start, setStart] = React.useState("");
   const [slots, setSlots] = React.useState(null);
   const [dayKey, setDay] = React.useState(date(Date.now()));
@@ -192,6 +216,8 @@ function Proposal({ db, run }) {
               name="venue"
               label="Venue"
               items={options(me.challengeVenues)}
+              current={policy?.id || ""}
+              onChange={(e) => setVenue(e.target.value)}
             />
             <Field
               name="size"
@@ -241,16 +267,31 @@ function Proposal({ db, run }) {
               onChange={(e) => setStart(e.target.value)}
               min={date(Date.now()) + "T" + time(Date.now())}
             />
-            <Field
-              name="price"
-              type="number"
-              label="Proposed AED per player"
-              min={0}
-              step=".01"
-            />
+            {policy?.team_payment === "Free" ? (
+              <>
+                <input type="hidden" name="price" value="0" />
+                <p>Free fixture · Each player must confirm their place.</p>
+              </>
+            ) : (
+              <Field
+                name="price"
+                type="number"
+                label="Proposed AED per player"
+                min={0}
+                step=".01"
+              />
+            )}
             <p>
               Times are checked again on submission. The venue must approve the
-              fixture and price. No slot is held.
+              fixture and price.{" "}
+              {policy?.hold_minutes
+                ? "The venue holds a slot for up to " +
+                  policy.hold_minutes +
+                  " minutes " +
+                  (publicOffer
+                    ? "after opponent selection."
+                    : "after sending the invitation.")
+                : "No slot is held."}
             </p>
           </Form>
         </div>
@@ -348,7 +389,10 @@ function Opponents({ db, run }) {
               {o.host_name} · {o.side_size}v{o.side_size}
             </b>
             <small>
-              {o.classification} · {o.level} · {money(o.price)} per player
+              {o.classification} · {o.level} ·{" "}
+              {o.team_payment === "Free"
+                ? "Free"
+                : money(o.price) + " per player"}
             </small>
             <small>
               {day(o.starts)} · {time(o.starts)}–{time(o.ends)} GST
@@ -423,6 +467,22 @@ export function Lineup({ db, c, run, open }) {
         Lineups · {c.lineup.filter((l) => l.confirmed).length}/{c.side_size * 2}{" "}
         confirmed
       </summary>
+      {unlocked && (
+        <p>
+          {c.team_payment === "Free"
+            ? "Confirm your own place · No payment required."
+            : "Each nominated player confirms with " +
+              money(c.price) +
+              " test checkout."}{" "}
+          {c.classification === "Competitive" &&
+            (c.official_assigned
+              ? "Official assigned."
+              : "Official required.")}{" "}
+          {c.lineup.filter((l) => l.confirmed).length === 2 * c.side_size
+            ? "Waiting for venue confirmation."
+            : "Complete both lineups before kickoff."}
+        </p>
+      )}
       {["A", "B"].map((side) => {
         const club = side === "A" ? c.host : c.guest;
         const captain = db.me.teams.some(

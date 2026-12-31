@@ -59,8 +59,13 @@ export function Matches({ db, open, receipt, go }) {
             {day(get(current).starts)} · {time(get(current).starts)} GST
           </p>
           <strong>
-            {current.method} payment · {current.payment} ·{" "}
-            {money(current.amount)}
+            {get(current).team_payment === "Free"
+              ? "No payment required"
+              : current.method +
+                " payment · " +
+                current.payment +
+                " · " +
+                money(current.amount)}
           </strong>
           {current.participation === "casual" && (
             <p>Casual friendly · No stats or XP</p>
@@ -138,6 +143,7 @@ export function Detail({ db, g, go, back, run, busy }) {
   const casual = b
     ? b.participation === "casual"
     : g.sport_id !== db.me.identity.sport;
+  const free = g.team_payment === "Free";
   const cutoff = day(g.deadline) + " · " + time(g.deadline) + " GST";
   const pay = (fail) =>
     run("join", { game: g.id, price: g.price, fail }, (r) =>
@@ -147,7 +153,9 @@ export function Detail({ db, g, go, back, run, busy }) {
     confirm(
       b.status === "Waiting"
         ? "Leave this waitlist?"
-        : "Cancel this booking for a full test refund?",
+        : free
+          ? "Cancel this free booking?"
+          : "Cancel this booking for a full test refund?",
     ) &&
     run(
       "leave",
@@ -192,7 +200,7 @@ export function Detail({ db, g, go, back, run, busy }) {
           <p>
             <Clock />
             {(Date.parse(g.ends) - Date.parse(g.starts)) / 60000} min ·{" "}
-            {money(g.price)} per player
+            {free ? "No payment required" : money(g.price) + " per player"}
           </p>
           <p>
             <Users />
@@ -317,8 +325,9 @@ export function Detail({ db, g, go, back, run, busy }) {
               {b?.participation === "identity" && (
                 <strong>{g.sport} identity · </strong>
               )}
-              Book or cancel before {cutoff} for a full refund. Checked-in spots
-              cannot be cancelled.
+              Book or cancel before {cutoff}
+              {free ? ". No payment required." : " for a full refund."}{" "}
+              Checked-in spots cannot be cancelled.
             </p>
             {b?.payment && (
               <strong>
@@ -333,8 +342,12 @@ export function Detail({ db, g, go, back, run, busy }) {
             {review && available && !full && !b?.payment && (
               <>
                 <strong>One place · {money(g.price)}</strong>
-                <p>Test payment only. No money will be taken.</p>
-                <button onClick={() => pay(true)}>Simulate decline</button>
+                {!free && (
+                  <>
+                    <p>Test payment only. No money will be taken.</p>
+                    <button onClick={() => pay(true)}>Simulate decline</button>
+                  </>
+                )}
               </>
             )}
             {b?.status === "Waiting" && (
@@ -375,7 +388,9 @@ export function Detail({ db, g, go, back, run, busy }) {
                   disabled={busy}
                   onClick={() => pay(false)}
                 >
-                  Confirm & pay {money(g.price)}
+                  {free
+                    ? "Confirm free place"
+                    : "Confirm & pay " + money(g.price)}
                 </button>
               ) : (
                 <button

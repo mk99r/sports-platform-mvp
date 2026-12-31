@@ -20,7 +20,7 @@ const str = z.string().trim().min(1).max(160),
   id = z.uuid(),
   num = z.coerce.number().int().min(0).max(100000);
 const money = z.coerce.number().min(0).max(999999).multipleOf(0.01);
-const gameQuery = `select m.*,cx.fixture,sn.id season_id,sn.rules,co.kind competition_kind,co.name competition,f.venue,f.name as pitch,s.name as sport,s.records_goals,v.name as club,v.location,
+const gameQuery = `select m.*,cx.team_payment,cx.fixture,sn.id season_id,sn.rules,co.kind competition_kind,co.name competition,f.venue,f.name as pitch,s.name as sport,s.records_goals,v.name as club,v.location,
  v.active and f.active and s.active as available,sa.player as referee,
  (select count(*)::int from bookings b where b.game=m.id and b.status='Confirmed') as count
  from matches m left join challenges cx on cx.id=m.challenge left join season_fixtures sf on sf.id=cx.fixture left join seasons sn on sn.id=sf.season left join competitions co on co.id=sn.competition join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
@@ -157,7 +157,7 @@ export async function operate(
             )
           : [];
         me.challengeVenues = await all(
-          "select v.id,v.name,max(f.capacity) capacity from venues v join facilities f on f.venue=v.id where f.sport=$1 and v.active and f.active group by v.id,v.name",
+          "select v.id,v.name,v.hold_minutes,v.team_payment,max(f.capacity) capacity from venues v join facilities f on f.venue=v.id where f.sport=$1 and v.active and f.active group by v.id,v.name order by v.name,v.id",
           identity.sport,
         );
       }
@@ -219,6 +219,14 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
             ),
       searches:
         identity && me.teams.length ? await opponentState(all, identity) : [],
+      holds:
+        admin || manager
+          ? await all(
+              "select * from active_team_holds where $1::boolean or venue=$2 order by starts",
+              admin,
+              me.venue || null,
+            )
+          : [],
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
       rankings: ranking,
@@ -227,7 +235,8 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
       users,
       venues: await all(
         "select * from venues" +
-          (admin ? "" : player ? " where active" : " where id=$1"),
+          (admin ? "" : player ? " where active" : " where id=$1") +
+          " order by name,id",
         ...(admin || player ? [] : [me.venue]),
       ),
       sports: await all(
@@ -617,6 +626,17 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
     });
     return {};
   }
+  if (action === "venue.policy") {
+    const { venue, hold_minutes, team_payment } = parse({
+      venue: id,
+      hold_minutes: num,
+      team_payment: z.enum(["Per player", "Free"]),
+    });
+    check(owns(venue));
+    check(await save("venues", { hold_minutes, team_payment }, venue));
+    await audit({ venue, hold_minutes, team_payment });
+    return {};
+  }
   if (action === "facility") {
     const data = parse({
       venue: id,
@@ -637,6 +657,17 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
       check(
         old?.venue === data.venue && old.sport === data.sport,
         "Venue and sport are fixed",
+      );
+      check(
+        !(await one(
+          "select id from active_team_holds where facility=$1 and (not $2::boolean or side_size*2>$3 or extract(hour from starts at time zone 'Asia/Dubai')<$4 or ends>(date_trunc('day',starts at time zone 'Asia/Dubai') + $5 * interval '1 hour') at time zone 'Asia/Dubai')",
+          d.id,
+          data.active,
+          data.capacity,
+          hours.opens,
+          hours.closes,
+        )),
+        "An active team hold needs this facility.",
       );
       check(
         !(await one(
@@ -726,6 +757,12 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         f.venue === proposal.venue && f.sport === proposal.sport,
         "Select a facility for the agreed sport and venue.",
       );
+      check(
+        !proposal.hold_until ||
+          +proposal.hold_until <= Date.now() ||
+          f.id === proposal.held_facility,
+        "Use the held facility until the hold expires.",
+      );
       data.challenge = proposal.id;
     }
     const { starts, ends, deadline } = data,
@@ -749,6 +786,15 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         d.id || null,
       )),
       "Slot already reserved",
+    );
+    check(
+      !(await one(
+        "select id from active_team_holds where facility=$1 and starts<$2 and ends>$3",
+        f.id,
+        ends,
+        starts,
+      )),
+      "Slot temporarily held for a team challenge.",
     );
     if (d.id) {
       const old = await one(
@@ -1189,29 +1235,31 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         booking: booking.id,
         ...(nomination ? { side: nomination.side } : {}),
       });
-      const payment = await save("payments", {
-        booking: booking.id,
-        amount: g.price,
-        method: "Test",
-        status: "Pending",
-      });
-      check(
-        !process.env.DATABASE_URL || process.env.DEMO_MODE === "true",
-        "Simulated checkout is disabled on this server.",
-      );
-      const result = await testGateway.authorize(payment, d.fail === true);
-      await save(
-        "payments",
-        {
-          status: result,
-          commission: result === "Paid" ? commission(g.price) : 0,
-        },
-        payment.id,
-      );
-      if (result === "Failed") {
-        await save("bookings", { status: "Cancelled" }, booking.id);
-        await audit(payment.id);
-        return { failed: true };
+      if (g.team_payment !== "Free") {
+        const payment = await save("payments", {
+          booking: booking.id,
+          amount: g.price,
+          method: "Test",
+          status: "Pending",
+        });
+        check(
+          !process.env.DATABASE_URL || process.env.DEMO_MODE === "true",
+          "Simulated checkout is disabled on this server.",
+        );
+        const result = await testGateway.authorize(payment, d.fail === true);
+        await save(
+          "payments",
+          {
+            status: result,
+            commission: result === "Paid" ? commission(g.price) : 0,
+          },
+          payment.id,
+        );
+        if (result === "Failed") {
+          await save("bookings", { status: "Cancelled" }, booking.id);
+          await audit(payment.id);
+          return { failed: true };
+        }
       }
       if (nomination)
         await save("challenge_lineup", { booking: booking.id }, nomination.id);
@@ -1220,7 +1268,11 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
     }
     await notify(
       me.id,
-      (waiting ? "Waitlisted" : "Booking confirmed • Test payment") +
+      (waiting
+        ? "Waitlisted"
+        : g.team_payment === "Free"
+          ? "Booking confirmed • No payment required"
+          : "Booking confirmed • Test payment") +
         " • " +
         label,
       booking,
@@ -1342,7 +1394,29 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         g.referee && (await eligibleOfficial(g.referee, g.venue, true)),
         "Assign an active scoring official first.",
       );
+    if (g.challenge) {
+      check(
+        ["A", "B"].every(
+          (side) =>
+            active.filter(
+              (b) =>
+                b.side === side &&
+                (g.team_payment === "Free" || b.payment === "Paid"),
+            ).length ===
+            g.capacity / 2,
+        ),
+        "Both sides must confirm every place and complete any required checkout.",
+      );
+    }
     await save("matches", { status: next }, g.id);
+    if (g.challenge && next === "Confirmed")
+      for (const b of active)
+        await notify(
+          b.player,
+          "Venue confirmed both squads · " + label,
+          b,
+          g.fixture ? "Competitions" : "Challenges",
+        );
   } else if (action === "finish") {
     check(
       official &&

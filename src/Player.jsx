@@ -147,7 +147,12 @@ export function Player({
   useEffect(() => {
     const timer = setInterval(
       refresh,
-      view === "Play" || view === "Details" ? 10000 : 60000,
+      view === "Challenges" ||
+        view === "Teams" ||
+        view === "Play" ||
+        view === "Details"
+        ? 10000
+        : 60000,
     );
     window.addEventListener("focus", refresh);
     return () => {

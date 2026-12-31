@@ -36,7 +36,7 @@ export async function challengeState(all, me, i) {
   const player = me.role === "player";
   if ((!i && player) || me.role === "staff") return [];
   const rows = await all(
-    `select c.id,c.fixture,c.classification,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
+    `select c.id,c.fixture,c.team_payment,c.held_facility,c.hold_until,exists(select 1 from staff_assignments sa where sa.game=g.id) official_assigned,c.classification,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
  v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,r.decider,r.ranking_verified_at verified,
  exists(select 1 from result_appeals a where a.game=g.id and a.decision is null) disputed,
  case when g.id is not null then g.status when c.status in ('Proposed','Accepted') and c.starts<=now() then 'Expired' else c.status end status
@@ -88,7 +88,7 @@ where a.game=any($2::uuid[]) and (mine.role='Captain' or mine.id=cm.id)`,
 
 export async function opponentState(all, i) {
   const rows = await all(
-    `select o.id,o.host,o.venue,o.starts,o.ends,o.classification,o.level,o.side_size,o.price,
+    `select o.id,o.team_payment,o.host,o.venue,o.starts,o.ends,o.classification,o.level,o.side_size,o.price,
 v.name venue_name,v.location,t.name host_name,t.city,
 (select count(*)::int from club_members m where m.club=t.id and m.left_at is null and m.availability='Available') available,
 (select count(*)::int from club_members m where m.club=t.id and m.left_at is null) members,
@@ -127,23 +127,23 @@ where r.search=any($1::uuid[]) and exists(select 1 from club_members m where m.i
 async function checkSlot(one, check, c) {
   const day =
     Math.floor((+c.starts + 14400000) / 86400000) * 86400000 - 14400000;
-  check(
+  const free =
     c.starts > Date.now() &&
-      (await one(
-        `select f.id from facilities f join venues v on v.id=f.venue join facility_availability a on a.facility=f.id join sports s on s.id=f.sport
+    (await one(
+      `select f.id from facilities f join venues v on v.id=f.venue join facility_availability a on a.facility=f.id join sports s on s.id=f.sport
 where f.venue=$1 and f.sport=$2 and v.active and f.active and s.active and f.capacity>=$3 and $4=any(s.side_sizes)
-and a.opens<=$5::numeric and a.closes>=$6::numeric and not exists(select 1 from matches m where m.facility=f.id and m.status!='Cancelled' and m.starts<$7 and m.ends>$8) limit 1`,
-        c.venue,
-        c.sport,
-        2 * c.side_size,
-        c.side_size,
-        (+c.starts - day) / 3600000,
-        (+c.ends - day) / 3600000,
-        c.ends,
-        c.starts,
-      )),
-    "No free facility for that time and format.",
-  );
+and not exists(select 1 from active_team_holds h where h.facility=f.id and h.id is distinct from $9 and h.starts<$7 and h.ends>$8) and a.opens<=$5::numeric and a.closes>=$6::numeric and not exists(select 1 from matches m where m.facility=f.id and m.status!='Cancelled' and m.starts<$7 and m.ends>$8) order by f.id limit 1`,
+      c.venue,
+      c.sport,
+      2 * c.side_size,
+      c.side_size,
+      (+c.starts - day) / 3600000,
+      (+c.ends - day) / 3600000,
+      c.ends,
+      c.starts,
+      c.id || null,
+    ));
+  check(free, "No free facility for that time and format.");
   check(
     !(await one(
       `select m.id from matches m join challenges x on x.id=m.challenge where m.status!='Cancelled' and m.starts<$1 and m.ends>$2 and (x.host in ($3,$4) or x.guest in ($3,$4))`,
@@ -154,6 +154,30 @@ and a.opens<=$5::numeric and a.closes>=$6::numeric and not exists(select 1 from 
     )),
     "A team already has a fixture at this time.",
   );
+  return free.id;
+}
+
+// Lock before checking occupancy so another writer cannot book the last court
+// while this transaction is choosing it. No hold for a public listing.
+async function reservation(all, one, check, c) {
+  const venue = await one(
+    "select hold_minutes from venues where id=$1 and active for share",
+    c.venue,
+  );
+  check(venue, "Venue unavailable.");
+  if (!venue.hold_minutes) return {};
+  await all(
+    "select id from facilities where venue=$1 and sport=$2 and active order by id for update",
+    c.venue,
+    c.sport,
+  );
+  const held_facility = await checkSlot(one, check, c);
+  const { hold_until } = await one(
+    "select least($1::timestamptz,now()+$2::integer*interval '1 minute') hold_until",
+    c.starts,
+    venue.hold_minutes,
+  );
+  return { held_facility, hold_until };
 }
 
 async function searchAction({ one, all, save, check, audit }, i, action, d) {
@@ -233,6 +257,8 @@ async function searchAction({ one, all, save, check, audit }, i, action, d) {
           ...c,
           ...names,
           status: "Accepted",
+          team_payment: o.team_payment,
+          ...(await reservation(all, one, check, c)),
           proposer: i.id,
           responder: request.responder,
         });
@@ -301,6 +327,7 @@ export async function challengeAction(
     join facilities f on f.venue=$2 and f.sport=$3 join facility_availability a on a.facility=f.id join venues v on v.id=f.venue
     where f.active and v.active and f.capacity>=$4 and n>=a.opens*60 and n+$5<=a.closes*60 and $1::timestamptz+n*interval '1 minute'>now()
     and not exists(select 1 from matches g join challenges c on c.id=g.challenge where $6::uuid in(c.host,c.guest) and g.status!='Cancelled' and g.starts<$1::timestamptz+(n+$5)*interval '1 minute' and g.ends>$1::timestamptz+n*interval '1 minute')
+    and not exists(select 1 from active_team_holds h where h.facility=f.id and h.starts<$1::timestamptz+(n+$5)*interval '1 minute' and h.ends>$1::timestamptz+n*interval '1 minute')
     and not exists (select 1 from matches m where m.facility=f.id and m.status!='Cancelled' and m.starts<$1::timestamptz+(n+$5)*interval '1 minute' and m.ends>$1::timestamptz+n*interval '1 minute') order by start`,
         day,
         id.parse(d.venue),
@@ -336,7 +363,16 @@ export async function challengeAction(
       .enum(["Friendly", "Competitive"])
       .default("Friendly")
       .parse(d.classification);
+    const policy = await one(
+      "select team_payment from venues where id=$1 and active",
+      venue,
+    );
+    check(
+      policy && (policy.team_payment !== "Free" || price === 0),
+      "This venue only accepts free team proposals.",
+    );
     const terms = {
+      team_payment: policy.team_payment,
       host,
       venue,
       starts,
@@ -386,7 +422,10 @@ export async function challengeAction(
         b !== i.id &&
         !(await represents(one, guest, i.id)),
     );
-    const c = await save("challenges", proposal);
+    const c = await save("challenges", {
+      ...proposal,
+      ...(await reservation(all, one, check, proposal)),
+    });
     await tell(all, [b], "Challenge invitation · " + title(c));
     await audit({ challenge: c.id });
     return { id: c.id };

@@ -101,6 +101,13 @@ export function Demand({ db, schedule }) {
             f.venue === r.venue &&
             f.opens <= hour &&
             f.closes * 60 >= hour * 60 + new Date(start).getUTCMinutes() + 60 &&
+            !db.holds.some(
+              (h) =>
+                h.facility === f.id &&
+                Date.parse(h.starts) < start + 3600000 &&
+                Date.parse(h.ends) > start &&
+                Date.parse(h.hold_until) > Date.now(),
+            ) &&
             !db.games.some(
               (g) =>
                 g.facility === f.id &&

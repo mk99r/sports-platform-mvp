@@ -525,6 +525,84 @@ const offer = {
 await home("challenge.propose", { ...offer, guest: host }, true);
 await home("challenge.propose", { ...offer, guest: club }, true);
 await home("challenge.propose", { ...offer, size: 5 }, true);
+const policy = { venue, hold_minutes: 15, team_payment: "Free" };
+await home("venue.policy", policy, true);
+await m("venue.policy", { ...policy, venue: other.id }, true);
+await m("venue.policy", policy);
+const freeDay = new Date(Date.now() + 31 * 86400000).toISOString().slice(0, 10);
+const freeOffer = {
+  ...offer,
+  starts: freeDay + "T06:00Z",
+  price: 0,
+  classification: "Friendly",
+};
+await home("challenge.propose", { ...freeOffer, price: 10 }, true);
+const invitation = await home("challenge.propose", freeOffer);
+const held = (await m("state")).holds.find((h) => h.id === invitation.id);
+assert(held && Date.parse(held.hold_until) > Date.now());
+const conflict = {
+  ...plan,
+  facility: held.facility,
+  starts: held.starts,
+  ends: held.ends,
+  deadline: held.starts,
+  kind: "Block",
+  status: "Open",
+  referee: "",
+};
+await m("schedule", conflict, true);
+await away("challenge.respond", {
+  challenge: invitation.id,
+  status: "Declined",
+});
+assert(!(await m("state")).holds.some((h) => h.id === invitation.id));
+const secondInvite = await home("challenge.propose", freeOffer);
+await away("challenge.respond", {
+  challenge: secondInvite.id,
+  status: "Accepted",
+});
+const reserved = (await m("state")).holds.find((h) => h.id === secondInvite.id);
+assert(reserved);
+await m("venue.policy", {
+  ...policy,
+  team_payment: "Per player",
+  hold_minutes: 0,
+});
+const freeMatch = await m("schedule", {
+  challenge: secondInvite.id,
+  facility: reserved.facility,
+});
+assert(!(await m("state")).holds.some((h) => h.id === secondInvite.id));
+await home("challenge.nominate", {
+  game: freeMatch.id,
+  club: host,
+  member: homeState.community.roster[0].id,
+});
+const freeSeat = await home("join", { game: freeMatch.id, price: 0 });
+const freeBooking = (await home("state")).bookings.find(
+  (b) => b.id === freeSeat.id,
+);
+assert.equal(freeBooking.status, "Confirmed");
+assert.equal(freeBooking.payment, null);
+await m("status", { game: freeMatch.id, status: "Confirmed" }, true);
+await away("challenge.nominate", {
+  game: freeMatch.id,
+  club: guestClub,
+  member: awayState.community.roster[0].id,
+});
+await away("join", { game: freeMatch.id, price: 0 });
+await m("status", { game: freeMatch.id, status: "Confirmed" });
+assert(
+  (await away("state")).notes.some(
+    (n) =>
+      n.game === freeMatch.id &&
+      n.message.includes("Venue confirmed both squads"),
+  ),
+);
+await home("leave", { game: freeMatch.id, booking: freeSeat.id });
+console.log(
+  "PASS venue policy, hold conflicts, release, conversion and free confirmation",
+);
 const openOffer = { ...offer, starts: date + "T05:00Z", level: "All levels" };
 const thirdClub = client();
 await thirdClub("register", {

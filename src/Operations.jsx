@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { Logo, Field, Toggle, Form, Metrics, Empty } from "./ui";
 import { day, date, time, money, sum, options, status } from "./domain";
-export function Operations({ db, sign, run, busy, toast }) {
+export function Operations({ db, sign, run, busy, toast, refresh }) {
   const [page, P] = useState(""),
     [selected, S] = useState(""),
     [filters, F] = useState({}),
@@ -79,6 +79,11 @@ export function Operations({ db, sign, run, busy, toast }) {
       }
     : { Assignments: CalendarDays };
   const view = page || Object.keys(nav)[0];
+  useEffect(() => {
+    if (view !== "Schedule" || edit) return;
+    const timer = setInterval(refresh, 15000);
+    return () => clearInterval(timer);
+  }, [view, edit, refresh]);
   const game = (id) => games.find((x) => x.id === id),
     g = game(selected),
     my = (id) =>
@@ -479,6 +484,53 @@ export function Operations({ db, sign, run, busy, toast }) {
     ) : (
       <>
         {replacements}
+        <details>
+          <summary>Team reservation settings</summary>
+          <p>
+            Applies to new team challenges. Set minutes to zero to disable
+            holds. Existing holds and agreed prices stay unchanged.
+          </p>
+          {venues.map((v) => (
+            <Form
+              key={v.id}
+              label="Save team settings"
+              on={(d) =>
+                run(
+                  "venue.policy",
+                  { ...d, venue: v.id },
+                  null,
+                  "Team settings saved",
+                )
+              }
+            >
+              <strong>{v.name}</strong>
+              <Field
+                name="hold_minutes"
+                label="Hold duration (minutes)"
+                value={v.hold_minutes}
+                type="number"
+                min={0}
+                max={100000}
+              />
+              <Field
+                name="team_payment"
+                label="Team checkout"
+                value={v.team_payment}
+                items={[
+                  ["Per player", "Per player · test checkout"],
+                  ["Free", "Free · no payment"],
+                ]}
+              />
+            </Form>
+          ))}
+        </details>
+        {db.holds.map((h) => (
+          <p key={h.id}>
+            Held · {facilities.find((f) => f.id === h.facility)?.name} ·{" "}
+            {day(h.starts)} {time(h.starts)}–{time(h.ends)} · Expires{" "}
+            {day(h.hold_until)} {time(h.hold_until)} GST
+          </p>
+        ))}
         <Demand db={db} schedule={schedule} />
         <VenueChallenges db={db} run={run} go={go} />
         <div className="controls">

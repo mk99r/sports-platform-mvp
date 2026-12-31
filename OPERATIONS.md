@@ -202,4 +202,12 @@ Back up first. Apply supabase/migrations/020_fixture_squads.sql after 019 before
 
 ## Opponent search (021)
 
-Back up first and apply supabase/migrations/021_opponent_search.sql after 020. Local startup applies this additive migration automatically. Search and request records are separate from matches. Search selection locks the listing and creates a single Accepted challenge in the same transaction. The venue's existing scheduling transaction checks the facility again. No reservation hold, fee or payment is triggered by an invitation, search or selection. Unselected requesters receive an in-app update. Expired searches leave the feed and remain stored.
+Back up first and apply supabase/migrations/021_opponent_search.sql after 020. Local startup applies this additive migration automatically. Search and request records are separate from matches. Search selection locks the listing and creates a single Accepted challenge in the same transaction. The venue's existing scheduling transaction checks the facility again. No fee or payment is triggered by an invitation, search or selection. See 022 for optional holds. Unselected requesters receive an in-app update. Expired searches leave the feed and remain stored.
+
+## Team reservations (022)
+
+Back up first. Apply supabase/migrations/022_team_reservations.sql after 021 on PostgreSQL 15 or later, then deploy the server and client together. Local startup applies the migration once. Existing challenges retain per-player checkout and no hold. Existing bookings, payments and historical credit are unchanged.
+
+Venue managers configure their venue in Schedule. Admins can configure any venue. The default hold duration is zero (disabled). A direct invitation starts a hold when sent. An open search starts one only at opponent selection. Accepting a direct invitation does not extend it. A hold expires at the earlier of the configured deadline and kickoff. Rejection, withdrawal, decline or scheduling ends it immediately. Availability reads use the active_team_holds view without a cleanup worker. A proposal can survive expiry but requires an available facility when approved. While held, schedule the specified facility. The scheduling transaction rechecks overlap and rolls back the entire conversion if validation fails.
+
+New invitations and open listings snapshot the venue checkout policy when created. Free requires a zero price and creates no payment or refund row. Per player retains the existing simulated checkout. These options apply to team challenges only. Holds use the policy at hold creation. Neither option enables live payment collection. Commercial terms and production billing remain open decisions.

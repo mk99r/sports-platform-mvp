@@ -55,7 +55,7 @@ export async function fillDemoSchedule({ all, save, one }, now = Date.now()) {
     );
     if (!variants.length) continue;
     const slots = await all(
-      "select starts,ends,kind,status from matches where facility=$1 and starts<$2 and ends>$3",
+      "select starts,ends,kind,status from matches where facility=$1 and starts<$2 and ends>$3 union all select starts,ends,'Block','Open' from active_team_holds where facility=$1 and starts<$2 and ends>$3",
       court.id,
       new Date(start + 14 * day),
       new Date(start),

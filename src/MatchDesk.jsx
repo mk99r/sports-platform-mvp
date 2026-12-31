@@ -71,11 +71,40 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
             </p>
             <progress max={g.capacity} value={g.count} />
             <p>
-              {g.capacity - g.count} spots left · {money(g.price)} per player
+              {g.capacity - g.count} spots left ·{" "}
+              {g.team_payment === "Free"
+                ? "Free"
+                : money(g.price) + " per player"}
             </p>
+            {g.challenge && !done && (
+              <p>
+                {["A", "B"]
+                  .map(
+                    (side) =>
+                      "Side " +
+                      side +
+                      " · " +
+                      list.filter(
+                        (b) =>
+                          b.status === "Confirmed" &&
+                          b.side === side &&
+                          (g.team_payment === "Free" || b.payment === "Paid"),
+                      ).length +
+                      "/" +
+                      g.capacity / 2,
+                  )
+                  .join(" · ")}{" "}
+                confirmed{" "}
+                {g.team_payment === "Free"
+                  ? "without payment"
+                  : "with checkout"}
+              </p>
+            )}
             <p>
-              Book or cancel for a full refund before {day(g.deadline)},{" "}
-              {time(g.deadline)} GST.
+              {g.team_payment === "Free"
+                ? "Confirm or cancel before"
+                : "Book or cancel for a full refund before"}{" "}
+              {day(g.deadline)}, {time(g.deadline)} GST.
             </p>
           </>
         )}
@@ -300,6 +329,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   .map((x) => (
                     <button
                       key={x}
+                      disabled={!!g.challenge && g.count < g.capacity}
                       onClick={() => change("status", { status: x })}
                     >
                       {
@@ -314,7 +344,11 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   ))}
               <button
                 onClick={() =>
-                  confirm("Cancel slot and issue refunds?") && change("cancel")
+                  confirm(
+                    g.team_payment === "Free"
+                      ? "Cancel this free fixture?"
+                      : "Cancel slot and issue refunds?",
+                  ) && change("cancel")
                 }
               >
                 Cancel slot
@@ -327,7 +361,10 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                 {x.name || x.customer}
                 <small>
                   {g.challenge && "Side " + x.side + " · "}
-                  {x.status} · {x.method} {x.payment}{" "}
+                  {x.status} ·{" "}
+                  {g.team_payment === "Free"
+                    ? "Free"
+                    : [x.method, x.payment].filter(Boolean).join(" ")}{" "}
                   {x.amount && money(x.amount)}
                 </small>
               </b>

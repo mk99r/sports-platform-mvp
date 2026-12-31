@@ -137,3 +137,11 @@ Fixture history includes completed and cancelled games. The win, draw and loss s
 In Challenges, expand Challenge a team. Invite a team sends a private invitation. Open challenge publishes to teams in your active sport. Select the venue, format and duration, choose a Dubai date and use Find free times. Suggestions start on the half hour. You may also enter an exact future start. Times remain subject to availability.
 
 Under Find an opponent, filter listings and expand a team's profile to review general availability and up to five recent verified competitive results. A captain or authorized member can request a game for their team and withdraw before selection. Choosing a requester closes the listing and sends one proposal for venue approval. The venue still schedules the match. Confirm places through the normal fixture workflow.
+
+## Team holds and checkout
+
+Open Schedule → Team reservation settings as a manager. Leave holds at zero to disable them or enter a duration in minutes. Choose the existing per-player test checkout or free team games. Save changes before sending a new invitation or publishing a search.
+
+A direct invitation can hold a court immediately. A public search only holds a court when the host picks an opponent. Check the expiry in Challenges or Schedule. An expired hold releases the court and leaves the proposal pending a fresh availability check. No player is charged to hold a court.
+
+After venue approval, open Teams and expand Lineups. Nominees confirm a free place or complete the existing test checkout. Both squads must fill before staff can confirm the fixture. Competitive games require an eligible scoring official.

@@ -173,6 +173,27 @@ try {
             role: n % 2 ? "Member" : "Captain",
           }),
         );
+      const expired = await save("challenges", {
+        sport,
+        venue: manager.venue,
+        host: clubs[0].id,
+        guest: clubs[1].id,
+        host_name: "Team A",
+        guest_name: "Team B",
+        proposer: players[0].id,
+        side_size: 5,
+        price: 0,
+        starts: new Date(Date.now() + 86400000),
+        ends: new Date(Date.now() + 90000000),
+        held_facility: facility,
+        hold_until: new Date(Date.now() - 60000),
+      });
+      assert(
+        !(await one(
+          "select id from active_team_holds where id=$1",
+          expired.id,
+        )),
+      );
       for (let k = 1; k <= 6; k++) {
         const f = await save("season_fixtures", {
           season: season.id,

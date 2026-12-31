@@ -380,7 +380,11 @@ test("welcome, sports and navigation with photography disabled", async ({
   await expect(page.locator(".matchStrip").first()).toContainText("Basketball");
   await click("Open menu");
   await click("Venues");
-  await page.locator(".venueCard").first().click();
+  await page
+    .locator(".venueCard")
+    .filter({ hasText: "Kick Sports" })
+    .first()
+    .click();
   await expect(
     page.getByRole("heading", { name: "Upcoming matches" }),
   ).toBeVisible();
@@ -1279,6 +1283,20 @@ test("open opponent search and venue approval queue", async ({
     });
     await api(p, "club.create", { name, sport });
   }
+  const manager = await browser.newPage({ baseURL });
+  await api(manager, "login", {
+    email: "manager@playra.test",
+    password: "KickDemo!26",
+  });
+  await manager.goto("/");
+  await manager
+    .getByRole("button", { name: "Schedule", exact: true })
+    .first()
+    .click();
+  await manager.getByText("Team reservation settings").click();
+  await manager.getByLabel("Hold duration (minutes)").fill("12");
+  await manager.getByRole("button", { name: "Save team settings" }).click();
+  await expect(manager.getByText("Team settings saved")).toBeVisible();
   await page.goto("/#Challenges");
   await page.getByText("Challenge a team", { exact: true }).click();
   await page.getByLabel("Opponent selection").selectOption("Open challenge");
@@ -1289,6 +1307,7 @@ test("open opponent search and venue approval queue", async ({
   await page.getByLabel("Proposed AED per player").fill("10");
   await page.getByText("Publish challenge", { exact: true }).click();
   await expect(page.locator(".opponentFeed")).toContainText("Your search");
+  expect((await api(manager, "state")).holds).toHaveLength(0);
   await away.goto("/#Challenges");
   await away.getByText("Request to play", { exact: true }).click();
   await expect(away.locator(".opponentFeed")).toContainText("Withdraw request");
@@ -1296,6 +1315,17 @@ test("open opponent search and venue approval queue", async ({
   await page.getByText(/Choose Coast B/).click();
   await expect(page.locator(".challengePanel")).toContainText("Awaiting venue");
   await expect(page.locator(".opponentFeed article")).toHaveCount(0);
+  await expect(page.locator(".challengePanel")).toContainText(
+    "Slot held until",
+  );
+  const holds = (await api(manager, "state")).holds;
+  expect(holds).toHaveLength(1);
+  await api(manager, "challenge.respond", {
+    challenge: holds[0].id,
+    status: "Rejected",
+  });
+  expect((await api(manager, "state")).holds).toHaveLength(0);
+  await manager.close();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
