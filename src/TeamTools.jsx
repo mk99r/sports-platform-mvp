@@ -259,8 +259,22 @@ export function TeamTools({ db, team, run }) {
               {captain && !m.self && (
                 <>
                   <p>
-                    One vice-captain can edit squad numbers and positions only.
+                    Vice-captains can edit squad numbers and positions.
+                    Challenge permission is separate.
                   </p>
+                  <button
+                    onClick={() =>
+                      send(
+                        "delegate",
+                        { member: m.id, enabled: !m.can_challenge },
+                        "Challenge permission updated",
+                      )
+                    }
+                  >
+                    {m.can_challenge
+                      ? "Revoke challenge permission"
+                      : "Allow challenges"}
+                  </button>
                   <button
                     onClick={() => {
                       if (

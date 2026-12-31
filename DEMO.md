@@ -18,8 +18,8 @@ Use fictional data. The example roster, schedules and payment entries are seeded
 ## A five-minute presentation
 
 1. Enter as Player. Open Home, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Matches. Cancel to show the refund, then join again.
-2. Open Profile and sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. Record the score, assign goals to checked-in players and publish. For a quick demo the operator may finish a future match early. Results are final in this build.
-3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and open Profile for the result, then find the completed match in My matches.
+2. Open Profile and sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. After the scheduled end, choose Finish friendly. Attendance is retained without a score or progression.
+3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and find the completed match in My matches.
 4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
 5. In Admin, add a venue. Have a test account registered first, then select it in Users, assign Manager and choose the venue. Role changes invalidate old sessions. Use Settings for sports, commission percentage on future payments and in-app wordmark. Search Matches and review Finance or export CSV.
 
@@ -40,7 +40,7 @@ The local Kick Sports demo fills the next two weeks once per Dubai date using fr
 
 ## Player profile
 
-Edit your optional date of birth and social usernames in Profile. Streak counts consecutive seven-day windows back from today with at least one checked-in result each. Confirmed bookings disappear at the scheduled end or on refresh after completion or cancellation. Recorded results remain in match history.
+Edit your optional date of birth and social usernames in Profile. Streak counts consecutive seven-day windows back from today with at least one XP-eligible checked-in result each. Confirmed bookings disappear at the scheduled end or on refresh after completion or cancellation. Recorded results remain in match history.
 
 Create a team, select Invite and share the code with another player. They can enter it under Join team. Only captains can replace codes. Members can leave. Team challenges and competitions are future features.
 
@@ -52,7 +52,7 @@ Register with Badminton and open Home. Choose Tennis to browse a casual friendly
 
 In Profile, expand Switch sport and choose a new sport under Add a sport identity. Add & switch activates it immediately. Each identity has its own position, profile photo, results, teams, XP and tier. Other personal details are shared. Select an existing sport in the same panel to return. Refresh keeps the selection and a new login opens the primary identity.
 
-When browsing a friendly for another identity, switch from Game details before joining for sporting credit, or continue casually. A booking or waitlist entry keeps its original participation mode even after a switch. Matches lists all account bookings and receipts.
+New friendlies never grant sporting credit. For competitive games, add or switch to the matching identity before booking or joining the waitlist. A booking or waitlist entry keeps its original participation mode even after a switch. Matches lists all account bookings and receipts.
 
 ## Teams, invitations and recruitment
 
@@ -66,7 +66,7 @@ Team permissions follow the active sport. A captain must transfer control to ano
 
 Use two player accounts and a manager in separate browser profiles. For a short demo, create two Badminton teams and select 1v1. In Profile, choose Challenge a team, pick an opponent and propose a future Dubai time and AED per player. The opponent accepts in Profile. A venue manager opens Schedule, chooses a free matching court and schedules the fixture. A conflicting slot leaves the request pending venue approval.
 
-Each captain nominates one player in Profile. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. Publish a score and view the final result under challenges on both profiles. For larger formats repeat nominations and confirmations until both sides are full.
+Each captain nominates one player in Profile. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. For friendly challenges, finish without scoring. For competitive challenges, assign a scoring official when scheduling. That official publishes after the scheduled end and a different authorized official verifies. For larger formats repeat nominations and confirmations until both sides are full.
 
 ## Tournaments and seasons
 

@@ -8,7 +8,7 @@ export async function teamState(all, identity, teams) {
   const managed = teams.filter((t) => t.role === "Captain").map((t) => t.id);
   const roster = mine.length
     ? await all(
-        `select m.club,m.id,m.role,m.deputy,m.shirt,m.assignment,m.availability,p.name,i.position,m.created_at,
+        `select m.club,m.id,m.role,m.can_challenge,m.deputy,m.shirt,m.assignment,m.availability,p.name,i.position,m.created_at,
  i.id=$2 as self from club_members m join profiles p on p.id=m.player
  join sport_identities i on i.id=m.identity_id and i.sport=$3
  where m.club=any($1::uuid[]) and m.left_at is null order by m.role,m.created_at`,
@@ -98,7 +98,14 @@ export async function manageTeam(
     return result;
   };
   const log = { club: club.id, identity: identity.id };
-  if (["team.squad", "team.deputy", "team.availability"].includes(action)) {
+  if (
+    [
+      "team.delegate",
+      "team.squad",
+      "team.deputy",
+      "team.availability",
+    ].includes(action)
+  ) {
     const actor = await one(
       "select * from club_members where identity_id=$1 and club=$2 and left_at is null for update",
       identity.id,
@@ -121,7 +128,17 @@ export async function manageTeam(
       );
       check(member, "Choose a current member.");
       log.member = member.id;
-      if (action === "team.deputy") {
+      if (action === "team.delegate") {
+        check(manages && member.role === "Member");
+        const can_challenge = z.boolean().parse(d.enabled);
+        await save("club_members", { can_challenge }, member.id);
+        await notify(
+          member.identity_id,
+          can_challenge
+            ? "You can now send and respond to challenges."
+            : "Challenge permission removed.",
+        );
+      } else if (action === "team.deputy") {
         check(manages && member.role === "Member");
         const deputy = z.boolean().parse(d.deputy);
         if (deputy) {
@@ -200,7 +217,11 @@ export async function manageTeam(
         "Choose an active player.",
       );
       await save("club_members", { role: "Member" }, captain.id);
-      await save("club_members", { role: "Captain", deputy: false }, member.id);
+      await save(
+        "club_members",
+        { role: "Captain", deputy: false, can_challenge: false },
+        member.id,
+      );
       await all(
         "update team_requests set status='Revoked' where club=$1 and kind='Invite' and status='Pending' and expires_at>now()",
         club.id,

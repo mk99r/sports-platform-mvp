@@ -478,6 +478,7 @@ export async function competitionAction(
       );
       const request = await save("challenges", {
         fixture: f.id,
+        classification: "Competitive",
         host: a.club,
         guest: b.club,
         host_name: a.name,

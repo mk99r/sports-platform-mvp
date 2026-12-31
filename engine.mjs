@@ -64,7 +64,7 @@ export async function operate(
             ? " where f.venue=$1"
             : staff
               ? " where f.venue=$1 and sa.player=$2"
-              : " where m.kind='Match' and (((m.challenge is null or exists(select 1 from challenge_lineup l where l.game=m.id and l.identity_id=$2)) and v.active and s.active and f.active and m.status not in ('Draft','Cancelled','Completed')) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))") +
+              : " where m.kind='Match' and (((m.published_individual or exists(select 1 from challenge_lineup l where l.game=m.id and l.identity_id=$2)) and v.active and s.active and f.active and (m.status not in ('Draft','Cancelled','Completed') or (m.published_individual and m.status='Completed' and m.ends>now()-interval '1 day'))) or exists(select 1 from bookings b where b.game=m.id and b.player=$1))") +
         " order by m.starts",
       ...(admin
         ? []
@@ -97,11 +97,11 @@ export async function operate(
       : [];
     const users = admin
       ? await all(
-          "select p.id,p.name,p.email,p.phone,p.city,i.position,s.name sports,coalesce(i.player_tier,'Pending') tier,i.id identity_id,p.role,p.active,v.venue,v.can_score from profiles p left join sport_identities i on i.player=p.id and i.is_primary left join sports s on s.id=i.sport left join venue_members v on v.player=p.id order by p.name",
+          "select p.id,p.name,p.email,p.phone,p.city,i.position,s.name sports,coalesce(i.player_tier,'Pending') tier,i.id identity_id,p.role,p.active,v.venue,v.can_score,v.can_publish from profiles p left join sport_identities i on i.player=p.id and i.is_primary left join sports s on s.id=i.sport left join venue_members v on v.player=p.id order by p.name",
         )
       : manager
         ? await all(
-            "select p.id,p.name,p.email,p.active,p.role,v.venue,v.can_score from profiles p join venue_members v on p.id=v.player where v.venue=$1 and role='staff'",
+            "select p.id,p.name,p.email,p.active,p.role,v.venue,v.can_score,v.can_publish from profiles p join venue_members v on p.id=v.player where v.venue=$1 and role='staff'",
             me.venue,
           )
         : [];
@@ -130,7 +130,7 @@ export async function operate(
       me.sports = identity?.name || "";
       me.position = identity?.position || "";
       const memberships = await all(
-        `select c.id,c.name,c.city,c.recruiting,c.opening,s.name as sport,m.role,m.identity_id,c.sport sport_id,
+        `select c.id,c.name,c.city,c.recruiting,c.opening,s.name as sport,m.can_challenge,m.role,m.identity_id,c.sport sport_id,
         case when m.role='Captain' then c.invite_code end as invite_code,
         (select count(*)::int from club_members r where r.club=c.id and r.left_at is null) as members
         from club_members m join clubs c on m.club=c.id join sports s on s.id=c.sport
@@ -146,7 +146,9 @@ export async function operate(
       me.legacyTeams = memberships.filter((t) => !t.identity_id);
       if (identity) {
         me.community = await teamState(all, identity, me.teams);
-        me.opponents = me.teams.some((t) => t.role === "Captain")
+        me.opponents = me.teams.some(
+          (t) => t.role === "Captain" || t.can_challenge,
+        )
           ? await all(
               "select c.id,c.name from clubs c join club_members m on m.club=c.id and m.role='Captain' and m.left_at is null join profiles p on p.id=m.player where c.sport=$1 and m.identity_id<>$2 and p.active and p.role='player' order by c.name",
               identity.sport,
@@ -159,12 +161,14 @@ export async function operate(
         );
       }
     }
-    if (player)
+    if (player) {
+      const credited = stats.filter((s) => s.xp_eligible);
       me.progress = progression(
-        stats.length,
-        stats.filter((s) => s.outcome === "Win").length,
-        stats.filter((s) => s.outcome === "Draw").length,
+        credited.length,
+        credited.filter((s) => s.outcome === "Win").length,
+        credited.filter((s) => s.outcome === "Draw").length,
       );
+    }
 
     if (player)
       for (const g of games) {
@@ -212,7 +216,9 @@ export async function operate(
             if (
               !game ||
               (event.action === "correct" && !reason) ||
-              !games.some((g) => g.id === game && g.fixture)
+              !games.some(
+                (g) => g.id === game && g.classification === "Competitive",
+              )
             )
               return [];
             const action = decision
@@ -241,7 +247,7 @@ export async function operate(
             )
           : [],
       results: await all(
-        "select game,a,b,decider,explanation,revision,exists(select 1 from result_appeals a where a.game=match_results.game and a.decision is null) disputed,updated_at,ranking_verified_at,scorer=$2 as submitted_by_me from match_results where game=any($1::uuid[])",
+        "select game,a,b,decider,explanation,revision,credit_policy,exists(select 1 from result_appeals a where a.game=match_results.game and a.decision is null) disputed,updated_at,ranking_verified_at,scorer=$2 as submitted_by_me from match_results where game=any($1::uuid[])",
         ids,
         me.id,
       ),
@@ -494,10 +500,11 @@ export async function operate(
       id.parse(d.id),
     );
     check(u && u.id !== me.id);
-    const { role, active, can_score } = parse({
+    const { role, active, can_score, can_publish } = parse({
       role: z.enum(["player", "admin", "manager", "staff"]),
       active: z.boolean(),
       can_score: z.boolean(),
+      can_publish: z.boolean().default(false),
     });
     if (manager)
       check(
@@ -516,10 +523,18 @@ export async function operate(
         player: u.id,
         venue: id.parse(d.venue),
         can_score,
+        can_publish: role === "staff" && can_publish,
       });
     await save("profiles", { role, active }, u.id);
     await all("delete from sessions where player=$1", u.id);
-    await audit({ id: u.id, role, active, venue: d.venue, can_score });
+    await audit({
+      id: u.id,
+      role,
+      active,
+      venue: d.venue,
+      can_score,
+      can_publish,
+    });
     return {};
   }
   if (action === "facility") {
@@ -569,6 +584,29 @@ export async function operate(
     await audit(f);
     return { id: f.id };
   }
+  async function eligibleOfficial(target, venue, competitive) {
+    return one(
+      `select p.id from profiles p left join venue_members v on p.id=v.player where p.id=$1 and p.active and
+ (p.role='admin' or (v.venue=$2 and (p.role='manager' or (p.role='staff' and (not $3::boolean or v.can_score))))) for update of p`,
+      target,
+      venue,
+      competitive,
+    );
+  }
+  async function assignOfficial(game, venue, person, competitive) {
+    const target = person === "self" ? me.id : id.parse(person);
+    const valid = await eligibleOfficial(target, venue, competitive);
+    check(
+      valid &&
+        (target === me.id ||
+          (await one(
+            "select id from profiles where id=$1 and role='staff'",
+            target,
+          ))),
+      "Choose an active venue official with the required permission.",
+    );
+    await save("staff_assignments", { game, player: target });
+  }
   if (action === "schedule") {
     const proposal = d.challenge
       ? await prepareFixture({ one, all, save, check }, me, d)
@@ -586,6 +624,17 @@ export async function operate(
       price: money,
       status: z.enum(["Draft", "Open"]),
     });
+    data.classification =
+      data.kind !== "Match"
+        ? "Friendly"
+        : proposal?.fixture
+          ? "Competitive"
+          : (proposal?.classification ??
+            z
+              .enum(["Friendly", "Competitive"])
+              .default("Friendly")
+              .parse(d.classification));
+    const competitive = data.classification === "Competitive";
     data.skill = "All levels";
     const f = await one(
       "select f.*,a.opens,a.closes from facilities f join facility_availability a on a.facility=f.id join venues v on f.venue=v.id join sports s on f.sport=s.id where f.id=$1 and f.active and v.active and s.active for update of f",
@@ -629,6 +678,13 @@ export async function operate(
         data.kind,
       );
       check(old);
+      check(
+        old.classification === data.classification ||
+          (old.status === "Draft" &&
+            old.starts > Date.now() &&
+            !(await one("select id from bookings where game=$1", old.id))),
+        "Only unused drafts can change classification.",
+      );
       const list = await all(
         "select * from bookings where game=$1 and status='Confirmed'",
         old.id,
@@ -677,16 +733,12 @@ export async function operate(
     }
     if (g.kind === "Match") {
       await all("delete from staff_assignments where game=$1", g.id);
-      if (d.referee) {
-        check(
-          await one(
-            "select v.id from venue_members v join profiles p on p.id=v.player where venue=$1 and player=$2 and p.role='staff' and p.active",
-            f.venue,
-            d.referee,
-          ),
-        );
-        await save("staff_assignments", { game: g.id, player: d.referee });
-      }
+      check(
+        !competitive || d.referee,
+        "Assign a scoring official for competitive play.",
+      );
+      if (d.referee)
+        await assignOfficial(g.id, f.venue, d.referee, competitive);
     }
     await audit(g);
     return { id: g.id };
@@ -700,8 +752,24 @@ export async function operate(
     ),
   );
   const g = await one(gameQuery + " where m.id=$1", d.game);
+  const competitive = g.classification === "Competitive";
   const owner = owns(g.venue),
     official = owner || (staff && g.referee === me.id && g.venue === me.venue);
+  if (action === "assignOfficial") {
+    check(
+      owner &&
+        g.kind === "Match" &&
+        !["Completed", "Cancelled"].includes(g.status),
+    );
+    await all("delete from staff_assignments where game=$1", g.id);
+    await assignOfficial(g.id, g.venue, d.referee, competitive);
+    await audit({
+      game: g.id,
+      previous: g.referee,
+      assigned: d.referee === "self" ? me.id : d.referee,
+    });
+    return {};
+  }
   const list = await all(
     bookingQuery +
       " where b.game=$1 and b.status!='Cancelled' order by b.created_at",
@@ -754,7 +822,7 @@ export async function operate(
     return {};
   }
   const pending =
-    g.fixture && g.status === "Completed"
+    competitive && g.status === "Completed"
       ? await one(
           "select * from result_appeals where game=$1 and decision is null",
           g.id,
@@ -791,7 +859,7 @@ export async function operate(
         );
   };
   if (action === "appeal.open" || action === "appeal.uphold") {
-    check(g.fixture && g.status === "Completed");
+    check(competitive && g.status === "Completed");
     await one("select id from seasons where id=$1 for update", g.season_id);
     const result = await one("select * from match_results where game=$1", g.id);
     check(
@@ -844,7 +912,7 @@ export async function operate(
     check(!pending, "Resolve the appeal before reviewing ranking credit.");
     const verify = action === "ranking.verify";
     check(
-      g.fixture &&
+      competitive &&
         g.status === "Completed" &&
         (verify ? owner || (official && me.can_score) : admin),
       "Only authorized officials can review competition results.",
@@ -900,7 +968,11 @@ export async function operate(
         game: g.id,
         topic: "Results",
         message:
-          (verify ? "Verified for rankings" : "Ranking credit withdrawn") +
+          (verify
+            ? g.fixture
+              ? "Verified for rankings"
+              : "Result verified"
+            : "Credit withdrawn") +
           " · " +
           label,
       });
@@ -908,13 +980,15 @@ export async function operate(
   }
   let revision;
   if (action === "correct") {
-    check(admin && g.fixture && g.status === "Completed");
+    check(admin && competitive && g.status === "Completed");
     const season = await one(
       "select id,status from seasons where id=$1 for update",
       g.season_id,
     );
     check(
-      season.status === "Active" || (pending && season.status === "Completed"),
+      !g.fixture ||
+        season.status === "Active" ||
+        (pending && season.status === "Completed"),
       "This season is locked.",
     );
     if (pending) await resolveAppeal("Corrected");
@@ -956,6 +1030,10 @@ export async function operate(
       "Registration closed",
     );
     check(identity, "Confirm your primary sport before booking.");
+    check(
+      !competitive || identity.sport === g.sport_id,
+      "Switch to the matching sporting identity before booking a competitive game.",
+    );
     let nomination;
     if (g.challenge) {
       check(
@@ -1151,7 +1229,16 @@ export async function operate(
       b.id,
     );
   } else if (action === "status") {
-    check(owner && g.kind === "Match");
+    check(
+      (owner ||
+        (staff &&
+          me.can_publish &&
+          official &&
+          !g.challenge &&
+          g.status === "Draft" &&
+          d.status === "Open")) &&
+        g.kind === "Match",
+    );
     const next = z
       .enum(["Open", "Draft", "Confirmed", "In progress"])
       .parse(d.status);
@@ -1170,24 +1257,57 @@ export async function operate(
         (!["Confirmed", "In progress"].includes(next) || g.count >= g.minimum),
       "Check minimum attendance and current status",
     );
+    if (competitive && next !== "Draft")
+      check(
+        g.referee && (await eligibleOfficial(g.referee, g.venue, true)),
+        "Assign an active scoring official first.",
+      );
     await save("matches", { status: next }, g.id);
+  } else if (action === "finish") {
+    check(
+      official &&
+        !competitive &&
+        g.kind === "Match" &&
+        ["Open", "Confirmed", "In progress"].includes(g.status),
+      "Only an active friendly can be finished.",
+    );
+    check(
+      +g.ends <= Date.now() ||
+        (process.env.NODE_ENV === "test" && !process.env.DATABASE_URL),
+      "Wait until the scheduled end.",
+    );
+    for (const x of list.filter((x) => x.status === "Waiting")) await cancel(x);
+    await save("matches", { status: "Completed" }, g.id);
+    await all(
+      "update notifications set expires_at=now() where game=$1 and topic='Reminders' and expires_at>now()",
+      g.id,
+    );
+    for (const x of active)
+      await notify(x.player, "Friendly finished · " + label, x, "Bookings");
   } else if (action === "score" || revision) {
+    check(
+      competitive,
+      "Friendlies are participation only. Finish without a score.",
+    );
+    check(
+      revision || (official && g.referee === me.id),
+      "Only the assigned scoring official can submit this result.",
+    );
     check(
       (owner || (official && me.can_score)) &&
         g.kind === "Match" &&
         (revision || ["Confirmed", "In progress"].includes(g.status)),
     );
     check(
-      !process.env.DATABASE_URL ||
-        process.env.DEMO_MODE === "true" ||
-        +g.ends <= Date.now(),
+      +g.ends <= Date.now() ||
+        (process.env.NODE_ENV === "test" && !process.env.DATABASE_URL),
       "Wait until the scheduled end to publish the result.",
     );
     const score = parse({ a: num, b: num });
     validateResult(g, score, d, check);
     const present = active.filter((x) => x.checked);
     check(present.length, "Check players in first");
-    if (g.challenge)
+    if (competitive)
       check(
         ["A", "B"].every((side) => present.some((p) => p.side === side)),
         "Check in both teams before scoring.",

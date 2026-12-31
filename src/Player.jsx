@@ -151,7 +151,10 @@ export function Player({
     db.challenges.filter(
       (c) =>
         (c.status === "Proposed" &&
-          me.teams.some((t) => t.role === "Captain" && t.id === c.guest)) ||
+          me.teams.some(
+            (t) =>
+              (t.role === "Captain" || t.can_challenge) && t.id === c.guest,
+          )) ||
         (c.status === "Open" &&
           Date.parse(c.starts) > Date.now() &&
           c.lineup.some((l) => l.self && !l.confirmed)),

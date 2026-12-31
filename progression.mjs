@@ -11,9 +11,10 @@ export function progression(played, wins, draws) {
 }
 
 export const earnedStats = `
-  select ps.*,i.id identity_id from player_statistics ps
+  select ps.*,i.id identity_id,r.credit_policy,
+ (r.credit_policy=1 or (r.ranking_verified_at is not null and not exists(select 1 from result_appeals a where a.game=m.id and a.decision is null))) xp_eligible from player_statistics ps
   join matches m on m.id=ps.game and m.status='Completed'
-  join match_results r on r.game=m.id
+  join match_results r on r.game=m.id and (r.credit_policy=1 or m.classification='Competitive')
   join bookings b on b.game=m.id and b.player=ps.player and b.status='Confirmed'
   join sport_identities i on i.id=b.identity_id and i.player=ps.player and i.sport=m.sport_id and b.participation='identity'
   join match_players mp on mp.booking=b.id and mp.checked

@@ -10,8 +10,8 @@ function Terms({ c }) {
         {c.host_name} vs {c.guest_name}
       </b>
       <small>
-        {c.sport_name} · {c.side_size}v{c.side_size} · {money(c.price)} per
-        player
+        {c.classification} · {c.sport_name} · {c.side_size}v{c.side_size} ·{" "}
+        {money(c.price)} per player
       </small>
       <small>
         {day(c.starts)} · {time(c.starts)}–{time(c.ends)} GST
@@ -59,13 +59,22 @@ export function VenueChallenges({ db, run, go }) {
             <Field
               name="referee"
               label="Official"
-              optional
+              optional={c.classification !== "Competitive"}
               items={[
-                ["", "Unassigned"],
+                [
+                  "",
+                  c.classification === "Competitive"
+                    ? "Choose official"
+                    : "Unassigned",
+                ],
+                ["self", "I will officiate"],
                 ...options(
                   db.users.filter(
                     (u) =>
-                      u.role === "staff" && u.venue === c.venue && u.active,
+                      u.role === "staff" &&
+                      u.venue === c.venue &&
+                      u.active &&
+                      (c.classification !== "Competitive" || u.can_score),
                   ),
                 ),
               ]}
@@ -86,7 +95,7 @@ export function VenueChallenges({ db, run, go }) {
 }
 function Proposal({ db, run }) {
   const { me } = db;
-  const hosts = me.teams.filter((t) => t.role === "Captain");
+  const hosts = me.teams.filter((t) => t.role === "Captain" || t.can_challenge);
   const sizes =
     db.sports.find((s) => s.id === me.identity.sport)?.side_sizes || [];
   if (!hosts.length) return null;
@@ -108,6 +117,15 @@ function Proposal({ db, run }) {
           }
         >
           <Field name="host" label="Your team" items={options(hosts)} />
+          <Field
+            name="classification"
+            label="Match type"
+            items={["Friendly", "Competitive"]}
+          />
+          <p>
+            Friendly games record participation only. Competitive games require
+            a scoring official and independent review for XP.
+          </p>
           <Field name="guest" label="Opponent" items={options(me.opponents)} />
           <Field
             name="venue"
@@ -257,7 +275,9 @@ export function Lineup({ db, c, run, open }) {
 
 export function Challenges({ db, run, open }) {
   const captain = (club) =>
-    db.me.teams.some((t) => t.role === "Captain" && t.id === club);
+    db.me.teams.some(
+      (t) => (t.role === "Captain" || t.can_challenge) && t.id === club,
+    );
   if (!db.me.teams.length) return null;
   return (
     <div className="teamTools challenges">
@@ -281,7 +301,9 @@ export function Challenges({ db, run, open }) {
                 {c.status === "Accepted"
                   ? "Awaiting venue approval"
                   : c.status === "Completed"
-                    ? "Final · " + c.a + " – " + c.b
+                    ? c.a == null
+                      ? "Finished · Participation only"
+                      : "Final · " + c.a + " – " + c.b
                     : c.status === "Open"
                       ? "Scheduled · " +
                         (Date.parse(c.starts) > Date.now()

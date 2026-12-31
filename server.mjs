@@ -130,7 +130,7 @@ app.post("/api", async (req, res) => {
         return {};
       }
       const me = await one(
-        `select p.id,p.name,p.email,p.phone,p.city,p.position,p.photo,p.sports,p.role,v.venue,v.can_score,s.active_identity,s.id session_id from profiles p join sessions s on p.id=s.player left join venue_members v on v.player=p.id where p.active and s.token=$1 and s.purpose='login' and expires>now() for update of s`,
+        `select p.id,p.name,p.email,p.phone,p.city,p.position,p.photo,p.sports,p.role,v.venue,v.can_score,v.can_publish,s.active_identity,s.id session_id from profiles p join sessions s on p.id=s.player left join venue_members v on v.player=p.id where p.active and s.token=$1 and s.purpose='login' and expires>now() for update of s`,
         token,
       );
       if (!me) {
@@ -161,6 +161,7 @@ app.post("/api", async (req, res) => {
           "paid",
           "cancel",
           "score",
+          "finish",
           "correct",
           "appeal.open",
           "appeal.uphold",

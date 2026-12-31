@@ -186,7 +186,7 @@ function Toolbar({ db, filters, update }) {
                   ["", "Any format"],
                   ...new Set(
                     db.games
-                      .filter((g) => !g.challenge && g.format)
+                      .filter((g) => g.published_individual && g.format)
                       .map((g) => g.format),
                   ),
                 ]}
@@ -299,6 +299,7 @@ function Strip({ game: g, open, booking, showVenue }) {
       <span className="matchInfo">
         <b>
           {g.sport} · {g.format}
+          {g.classification === "Competitive" && " · Competitive"}
         </b>
         <small>
           {showVenue && (
@@ -308,19 +309,22 @@ function Strip({ game: g, open, booking, showVenue }) {
             </>
           )}
           {g.pitch}
+          {booking && availability(g) === "Full" && " · Full"}
         </small>
       </span>
       <span className="matchAttendance">
-        Friendly
+        {g.classification}
         <small>
           <Users />
           {g.count}/{g.capacity} joined
         </small>
       </span>
       <span className="spotStatus" data-state={status}>
-        {!booking && canJoin(g) && remaining > 0
-          ? remaining + (remaining === 1 ? " spot open" : " spots open")
-          : status}
+        {availability(g) === "Finished"
+          ? "Finished"
+          : !booking && canJoin(g) && remaining > 0
+            ? remaining + (remaining === 1 ? " spot open" : " spots open")
+            : status}
       </span>
       <ChevronRight />
     </button>
@@ -395,17 +399,15 @@ export function Home({ db, open, selection, setSelection }) {
   );
   let total = 0;
   for (const g of db.games) {
-    if (g.challenge) continue;
+    if (!g.published_individual) continue;
     const start = Date.parse(g.starts);
     if (
-      start <= now ||
       !groups.has(date(start)) ||
       (filters.from && time(start) < filters.from) ||
       (filters.until && time(start) > filters.until) ||
       (filters.location && filters.location !== g.location) ||
       (filters.format && filters.format !== g.format) ||
-      !g.available ||
-      !["Open", "Confirmed"].includes(g.status)
+      !g.available
     )
       continue;
     const key = date(start),

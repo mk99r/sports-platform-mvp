@@ -504,9 +504,7 @@ if (local) {
       )
     )
       return;
-    await c.exec(
-      readFileSync("supabase/migrations/015_squads.sql", "utf8"),
-    );
+    await c.exec(readFileSync("supabase/migrations/015_squads.sql", "utf8"));
     await q.one(
       "insert into schema_migrations(version) values ($1) returning version",
       version,
@@ -522,9 +520,7 @@ if (local) {
       )
     )
       return;
-    await c.exec(
-      readFileSync("supabase/migrations/016_team_city.sql", "utf8"),
-    );
+    await c.exec(readFileSync("supabase/migrations/016_team_city.sql", "utf8"));
     await q.one(
       "insert into schema_migrations(version) values ($1) returning version",
       version,
@@ -542,6 +538,24 @@ if (local) {
       return;
     await c.exec(
       readFileSync("supabase/migrations/017_season_city.sql", "utf8"),
+    );
+    await q.one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
+  await db.transaction(async (c) => {
+    const q = queries(c),
+      version = "018_match_policy";
+    if (
+      await q.one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/018_match_policy.sql", "utf8"),
     );
     await q.one(
       "insert into schema_migrations(version) values ($1) returning version",

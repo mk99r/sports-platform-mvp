@@ -25,11 +25,18 @@ async function captains(all, c, check) {
   );
   return [c.host, c.guest].map((t) => rows.find((r) => r.club === t).id);
 }
+async function represents(one, club, identity) {
+  return !!(await one(
+    "select id from club_members where club=$1 and identity_id=$2 and left_at is null and (role='Captain' or can_challenge) for update",
+    club,
+    identity,
+  ));
+}
 export async function challengeState(all, me, i) {
   const player = me.role === "player";
   if ((!i && player) || me.role === "staff") return [];
   const rows = await all(
-    `select c.id,c.fixture,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
+    `select c.id,c.fixture,c.classification,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
  v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,
  case when g.id is not null then g.status when c.status in ('Proposed','Accepted') and c.starts<=now() then 'Expired' else c.status end status
  from challenges c join sports s on s.id=c.sport join venues v on v.id=c.venue
@@ -111,11 +118,19 @@ export async function challengeAction(
       side_size,
       price,
       sport: i.sport,
+      classification: z
+        .enum(["Friendly", "Competitive"])
+        .default("Friendly")
+        .parse(d.classification),
       proposer: i.id,
       ...names,
     };
     const [a, b] = await captains(all, proposal, check);
-    check(a === i.id);
+    check(
+      (await represents(one, host, i.id)) &&
+        b !== i.id &&
+        !(await represents(one, guest, i.id)),
+    );
     const c = await save("challenges", proposal);
     await tell(all, [b], "Challenge invitation · " + title(c));
     await audit({ challenge: c.id });
@@ -152,10 +167,14 @@ export async function challengeAction(
       return {};
     }
     const [a, b] = await captains(all, c, check);
-    if (status === "Withdrawn")
-      check(i.id === a || (c.status === "Accepted" && i.id === b));
-    else if (status !== "Rejected")
-      check(c.status === "Proposed" && i.id === b && i.id !== c.proposer);
+    if (status !== "Rejected") {
+      const home = await represents(one, c.host, i.id),
+        away = await represents(one, c.guest, i.id);
+      if (status === "Withdrawn")
+        check(home || (c.status === "Accepted" && away));
+      else
+        check(c.status === "Proposed" && away && !home && i.id !== c.proposer);
+    }
     await save(
       "challenges",
       { status, ...(status === "Accepted" ? { responder: i.id } : {}) },

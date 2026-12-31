@@ -96,10 +96,9 @@ test("mobile player and venue operations", async ({ page }) => {
   await click("Confirm match");
   await click("Check in A");
   await see("Checked in · A");
-  await field("a", "1");
-  await field("b", "0");
-  await click("Publish result");
-  await see("A 1 – 0 B · A wins");
+  await expect(page.getByText("Publish result")).toHaveCount(0);
+  await click("Finish friendly");
+  await see("Friendly finished");
   await click("Attach sample video");
   await expect(page.locator("video")).toBeVisible();
   await click("Finance");
@@ -288,6 +287,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await click("Home");
   const booked = page.locator(".matchStrip").filter({ hasText: "Final spot" });
   await expect(booked.locator(".spotStatus")).toHaveText("Booked");
+  await expect(booked.locator(".matchInfo")).toContainText("Full");
   await expect(booked.locator(".spotStatus")).toHaveCSS(
     "color",
     "rgb(255, 114, 123)",
@@ -831,6 +831,7 @@ test("season from registration to published league standings", async ({
   const { id: game } = await api(page, "schedule", {
     facility,
     challenge: (await view()).fixtures[0].proposal,
+    referee: "self",
   });
   await player.reload();
   await title(player).click();

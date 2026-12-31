@@ -199,6 +199,7 @@ try {
           status: "Scheduled",
         });
         const game = await save("matches", {
+          classification: "Competitive",
           facility,
           kind: "Match",
           status: "Confirmed",
@@ -210,6 +211,7 @@ try {
           capacity: 10,
           deadline: starts,
         });
+        await save("staff_assignments", { game: game.id, player: manager.id });
         games.push(game.id);
         for (const [n, p] of players.entries()) {
           const side = n < 2 ? "A" : "B";

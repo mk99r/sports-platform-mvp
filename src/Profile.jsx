@@ -43,7 +43,10 @@ function weeklyStreak(results, today) {
 }
 function Summary({ me, photo, results, today, rankings }) {
   const { tier, points, awards } = me.progress;
-  const streak = weeklyStreak(results, today);
+  const streak = weeklyStreak(
+    results.filter((r) => r.xp_eligible),
+    today,
+  );
   return (
     <>
       <div className="identityTop">
@@ -124,9 +127,10 @@ function Summary({ me, photo, results, today, rankings }) {
           <summary>How streaks and XP work</summary>
           <p>
             Play at least once in each consecutive seven-day period, counting
-            back from today. Only checked-in games with a recorded result count.
-            Each earns {awards.played} XP, plus {awards.win} for a win or{" "}
-            {awards.draw} for a draw.
+            back from today. New games require a verified competitive result for
+            XP. Historical results retain their original credit. Each earns{" "}
+            {awards.played} XP, plus {awards.win} for a win or {awards.draw} for
+            a draw.
           </p>
         </details>
       </div>

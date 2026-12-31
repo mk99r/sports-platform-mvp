@@ -87,7 +87,7 @@ export function IntegrityReport({ db, games, open }) {
         return (
           <button className="line" key={a.id} onClick={() => open(g)}>
             <b>
-              {g.sport} · {g.competition}
+              {g.sport} · {g.competition || g.format}
               <small>
                 {day(g.starts)} · {g.format} · {a.a} – {a.b}
               </small>

@@ -163,7 +163,7 @@ export function Detail({ db, g, go, back, run, busy }) {
       </button>
       <div className="matchHead" data-sport={g.sport}>
         <span className="kicker">
-          {availability(g)} · {g.competition || "Friendly"}
+          {availability(g)} · {g.competition || g.classification}
         </span>
         <h1>
           {g.sport} · {g.format}
@@ -175,6 +175,16 @@ export function Detail({ db, g, go, back, run, busy }) {
       <div className="columns">
         <div>
           <h2>Game details</h2>
+          {!result && (
+            <p>
+              {g.classification === "Competitive"
+                ? "Competitive · Matching sport identity required. XP follows independent verification."
+                : "Friendly · Participation only. No official stats, XP or ranking credit."}
+            </p>
+          )}
+          {result?.credit_policy === 1 && (
+            <p>Historical result · Original credit rules retained.</p>
+          )}
           <p>
             <MapPin />
             {g.club} · {g.pitch} · {g.location}
@@ -203,13 +213,15 @@ export function Detail({ db, g, go, back, run, busy }) {
                 ? "Only confirmed participants who share their first name appear here."
                 : "No players registered yet")}
           </p>
-          {result && g.fixture && (
+          {result && g.classification === "Competitive" && (
             <p>
               {result.disputed
                 ? "Under review · Ranking credit paused"
                 : result.ranking_verified_at
-                  ? "Verified for rankings"
-                  : "Awaiting ranking verification"}
+                  ? g.fixture
+                    ? "Verified for rankings"
+                    : "Result verified"
+                  : "Awaiting independent verification"}
             </p>
           )}
           {result && (
@@ -229,9 +241,9 @@ export function Detail({ db, g, go, back, run, busy }) {
               </p>
             </section>
           )}
-          {result && g.fixture && (
+          {result && g.classification === "Competitive" && (
             <>
-              <Report db={db} g={g} />
+              {g.fixture && <Report db={db} g={g} />}
               <PlayerAppeal {...{ db, g, b, result, run }} />
             </>
           )}
@@ -271,8 +283,18 @@ export function Detail({ db, g, go, back, run, busy }) {
               !g.challenge &&
               casual && (
                 <div className="casualNotice">
-                  <strong>Casual only</strong> · This friendly won’t affect your{" "}
-                  {db.me.identity.name} record, XP, rankings or achievements.
+                  {g.classification === "Competitive" ? (
+                    <strong>
+                      {matching ? "Switch to your" : "Add a"} {g.sport} identity
+                      to participate.
+                    </strong>
+                  ) : (
+                    <>
+                      <strong>Casual only</strong> · This friendly won’t affect
+                      your {db.me.identity.name} record, XP, rankings or
+                      achievements.
+                    </>
+                  )}
                   {!b && matching && available && (
                     <button
                       type="button"
@@ -330,6 +352,7 @@ export function Detail({ db, g, go, back, run, busy }) {
             )}
             {available &&
               b?.status !== "Confirmed" &&
+              !(casual && g.classification === "Competitive") &&
               (full ? (
                 !b && (
                   <button
@@ -355,7 +378,11 @@ export function Detail({ db, g, go, back, run, busy }) {
                   Confirm & pay {money(g.price)}
                 </button>
               ) : (
-                <button className="primary" onClick={() => set(true)}>
+                <button
+                  className="primary"
+                  disabled={casual && g.classification === "Competitive"}
+                  onClick={() => set(true)}
+                >
                   {g.challenge ? "Review my place" : "Join match"}
                 </button>
               ))}

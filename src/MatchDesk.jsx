@@ -8,6 +8,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
   const { me, users, bookings, results, videos } = db;
   const items = db.appeals.filter((x) => x.game === g.id);
   const pending = items.find((a) => !a.decision);
+  const competitive = g.classification === "Competitive";
   const selected = g.id;
   const change = (action, data = {}, message = "Updated") =>
     run(action, { game: selected, ...data }, null, message);
@@ -21,15 +22,16 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
     correcting = !!(
       me.role === "admin" &&
       result &&
-      g.fixture &&
-      db.seasons.some(
-        (s) =>
-          s.id === g.season_id &&
-          ((pending && s.status === "Completed") || s.status === "Active") &&
-          (s.kind === "League" ||
-            s.fixtures.at(-1)?.round_no ===
-              s.fixtures.find((f) => f.game === g.id)?.round_no),
-      )
+      competitive &&
+      (!g.fixture ||
+        db.seasons.some(
+          (s) =>
+            s.id === g.season_id &&
+            ((pending && s.status === "Completed") || s.status === "Active") &&
+            (s.kind === "League" ||
+              s.fixtures.at(-1)?.round_no ===
+                s.fixtures.find((f) => f.game === g.id)?.round_no),
+        ))
     );
   return (
     <>
@@ -55,8 +57,8 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           <>
             <p>
               <Users />
-              {g.competition || "Friendly"} · {g.count}/{g.capacity} registered
-              · Minimum {g.minimum}
+              {g.competition || g.classification} · {g.count}/{g.capacity}{" "}
+              registered · Minimum {g.minimum}
             </p>
             <progress max={g.capacity} value={g.count} />
             <p>
@@ -92,9 +94,22 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   .join(" · ")}
               </p>
             ))}
-        {result && g.fixture && (
+        {result && competitive && (
           <section>
-            <h3>Ranking review</h3>
+            <h3>{g.fixture ? "Ranking review" : "Result review"}</h3>
+            {!g.fixture && (
+              <p>
+                Independent verification releases XP. No season ranking credit.
+              </p>
+            )}
+            {g.records_goals &&
+              list
+                .filter((x) => x.checked)
+                .map((x) => (
+                  <p key={x.id}>
+                    {x.side} · {x.name} · {x.goals} goals · {x.assists} assists
+                  </p>
+                ))}
             <AppealHistory items={items} />
             {result.disputed ? (
               <>
@@ -174,7 +189,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   )
                 }
               >
-                Verify for rankings
+                {g.fixture ? "Verify for rankings" : "Verify result"}
               </button>
             ) : (
               <p>Awaiting independent verification.</p>
@@ -204,9 +219,62 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
         <>
           <p>
             Referee ·{" "}
-            {users.find((u) => u.id === g.referee)?.name ||
-              (!owner ? me.name : "Unassigned")}
+            {g.referee === me.id
+              ? me.name
+              : users.find((u) => u.id === g.referee)?.name ||
+                (!owner ? me.name : "Unassigned")}
           </p>
+          {live && !done && owner && (
+            <details>
+              <summary>Assign or replace official</summary>
+              <Form
+                label="Assign official"
+                on={(d) => change("assignOfficial", d)}
+              >
+                <Field
+                  name="referee"
+                  label="Scoring official"
+                  items={[
+                    ["self", "I will officiate"],
+                    ...users
+                      .filter(
+                        (u) =>
+                          u.role === "staff" &&
+                          u.active &&
+                          u.venue === g.venue &&
+                          (!competitive || u.can_score),
+                      )
+                      .map((u) => [u.id, u.name]),
+                  ]}
+                />
+              </Form>
+            </details>
+          )}
+          {live &&
+            !owner &&
+            me.can_publish &&
+            g.status === "Draft" &&
+            !g.challenge && (
+              <button onClick={() => change("status", { status: "Open" })}>
+                Publish
+              </button>
+            )}
+          {live && !competitive && !done && g.status !== "Draft" && (
+            <>
+              <p>Participation only. No score, statistics or XP.</p>
+              <button
+                onClick={() =>
+                  confirm("Close this friendly without a sporting result?") &&
+                  change("finish", {}, "Friendly finished")
+                }
+              >
+                Finish friendly
+              </button>
+            </>
+          )}
+          {live && competitive && !done && me.id !== g.referee && (
+            <p>The assigned scoring official submits the result.</p>
+          )}
           {owner && !done && (
             <div className="chips">
               {!g.challenge && g.status !== "In progress" && (
@@ -299,7 +367,8 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   )}
             </div>
           ))}
-          {(owner || me.can_score) &&
+          {competitive &&
+            (correcting || (g.referee === me.id && (owner || me.can_score))) &&
             (correcting || ["Confirmed", "In progress"].includes(g.status)) &&
             live && (
               <>
@@ -447,7 +516,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                 </Form>
               </>
             )}
-          {owner && result && (
+          {owner && (result || (live && g.status === "Completed")) && (
             <>
               <h3>Attach replay</h3>
               <button

@@ -301,7 +301,7 @@ export function Operations({ db, sign, run, busy, toast }) {
     );
   const review = games.filter(
     (g) =>
-      g.fixture &&
+      g.classification === "Competitive" &&
       g.status === "Completed" &&
       results.some(
         (r) =>
@@ -358,6 +358,7 @@ export function Operations({ db, sign, run, busy, toast }) {
               ends = new Date(+starts + 60000 * d.duration);
             save("schedule", {
               ...d,
+              classification: d.classification || edit.classification,
               starts,
               ends,
               deadline: new Date(+starts - 60000 * d.cutoff),
@@ -419,6 +420,17 @@ export function Operations({ db, sign, run, busy, toast }) {
           />
           <details open>
             <summary>Match settings</summary>
+            <Field
+              name="classification"
+              label="Match type"
+              items={["Friendly", "Competitive"]}
+              value={edit.classification || "Friendly"}
+              disabled={!!edit.id && edit.status !== "Draft"}
+            />
+            <p>
+              Friendly games record attendance only. Competitive games require a
+              scoring official. Published match types are locked.
+            </p>
             <Field name="minimum" type="number" value={edit.minimum ?? 1} />
             <Field name="capacity" type="number" value={edit.capacity ?? 1} />
 
@@ -438,9 +450,10 @@ export function Operations({ db, sign, run, busy, toast }) {
               optional
               items={[
                 ["", "Unassigned"],
-                ...options(users.filter((x) => x.role === "staff")),
+                ["self", "I will officiate"],
+                ...options(users.filter((x) => x.role === "staff" && x.active)),
               ]}
-              value={edit.referee || ""}
+              value={edit.referee === me.id ? "self" : edit.referee || ""}
             />
             <Field
               name="status"
@@ -518,7 +531,12 @@ export function Operations({ db, sign, run, busy, toast }) {
         <Form
           key={edit.id || action}
           on={(d) =>
-            save(action, { ...d, active: !!d.active, can_score: !!d.can_score })
+            save(action, {
+              ...d,
+              active: !!d.active,
+              can_score: !!d.can_score,
+              can_publish: !!d.can_publish,
+            })
           }
         >
           {!directory && action !== "settings" && (
@@ -542,6 +560,11 @@ export function Operations({ db, sign, run, busy, toast }) {
                   admin ? ["player", "staff", "manager", "admin"] : ["staff"]
                 }
                 value={edit.role}
+              />
+              <Toggle
+                name="can_publish"
+                label="Staff can publish assigned individual drafts"
+                value={edit.can_publish || false}
               />
               <Toggle
                 name="can_score"

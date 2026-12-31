@@ -7,11 +7,12 @@ export const canJoin = (g) =>
   ["Open", "Confirmed"].includes(g.status) &&
   Date.parse(g.deadline) > Date.now();
 export function availability(g) {
-  if (["Completed", "Cancelled"].includes(g.status)) return g.status;
+  if (g.status === "Cancelled") return g.status;
+  if (g.status === "Completed" || Date.parse(g.ends) <= Date.now())
+    return "Finished";
   if (g.status === "In progress") return "Live";
-  if (!canJoin(g)) return "Closed";
   if (g.count >= g.capacity) return "Full";
-  return g.count >= g.capacity * 0.7 ? "Almost full" : "Open";
+  return canJoin(g) ? "Open" : "Booking closed";
 }
 export function GameRow({ g, open, label, participation }) {
   const left = g.capacity - g.count;
@@ -36,7 +37,7 @@ export function GameRow({ g, open, label, participation }) {
               ? "Casual friendly"
               : participation === "legacy"
                 ? "Legacy friendly"
-                : "Friendly"}
+                : g.classification}
         </small>
         <span className="places">
           {Array.from({ length: Math.min(g.capacity, 20) }, (_, i) => (

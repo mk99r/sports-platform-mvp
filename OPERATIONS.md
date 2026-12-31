@@ -181,3 +181,13 @@ Apply supabase/migrations/016_team_city.sql after 015 on hosted databases before
 ## Tournament area and combined team rankings
 
 Apply supabase/migrations/017_season_city.sql on hosted databases after 016. Local startup applies it automatically. Existing seasons default to Ras Al Khaimah. Include city.mjs with the backend. The season host city is independent of individual fixture venues. Team rolling and lifetime rankings aggregate verified outcomes across team sizes within a sport, once per team per game. Season standings and individual format rankings are unchanged.
+
+## Match classification and credit policy (018)
+
+Back up the database first. Apply 018_match_policy.sql once after 017 in a transaction as the table owner, then deploy the matching backend and client together. The local database migrates on startup. Compare bookings, payments, identities, results, player statistics and progression with the backup before reopening writes. For rollback restore the matching backup and previous application together.
+
+The cutoff is result creation. Existing results keep policy 1 and their existing statistics, XP and ranking eligibility. Preserve those rows and their policy on correction. Do not rewrite historical friendly credit without a documented impact review and approval. Existing season fixtures are classified Competitive. Other existing games default to Friendly. Review upcoming games and assign eligible scoring officials to pending competitive fixtures before play.
+
+New results use policy 2. Friendly attendance never creates performance records. Competitive statistics follow submission for checked-in participants with a matching identity. XP and streak eligibility require independent verification and no unresolved appeal. Existing verified season criteria still govern competitive boards and tiers. Standalone games do not enter season standings.
+
+Only published individual games appear in the public game feed. A Full game may accept waitlist entries before cutoff. Finished reflects scheduled end or completion and does not certify a result. Staff publication permission covers assigned individual drafts only. Team challenge delegation is per membership. Neither grant confers scoring rights.

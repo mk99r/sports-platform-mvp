@@ -20,7 +20,7 @@ join challenges c on c.id=m.challenge and c.sport=m.sport_id and c.status='Sched
 join season_fixtures f on f.id=c.fixture
 join seasons s on s.id=f.season and s.status in ('Active','Completed') and s.ranking_version=1
 join competitions co on co.id=s.competition and co.sport=c.sport and co.side_size=c.side_size
-join match_results r on r.game=m.id
+join match_results r on r.game=m.id and (r.credit_policy=1 or m.classification='Competitive')
 join challenge_lineup l on l.game=m.id and l.booking is not null
 join season_entries e on e.id=case l.side when 'A' then f.home else f.away end and e.status='Approved' and e.season=s.id
 left join clubs t on t.id=e.club

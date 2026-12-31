@@ -247,28 +247,54 @@ await m("status", { game, status: "Confirmed" });
 await s("check", { game, booking: rows[0].id, side: "A" });
 const winner = race[0].status === "fulfilled" ? p : q;
 assert.equal((await winner("state")).me.progress.points, 0);
-await m("score", { game, a: 2, b: 1, goals: { [rows[0].id]: 2 } });
-assert.equal(
-  (await (race[0].status === "fulfilled" ? p : q)("state")).stats[0].goals,
-  2,
+await m("score", { game, a: 2, b: 1 }, true);
+await s("score", { game, a: 2, b: 1 }, true);
+await winner("finish", { game }, true);
+await s("finish", { game });
+const closed = await winner("state");
+assert.equal(closed.stats.length, 0);
+assert.equal(closed.me.progress.points, 0);
+assert(!closed.results.some((r) => r.game === game));
+assert(closed.bookings.find((b) => b.id === rows[0].id).checked);
+await m(
+  "schedule",
+  { ...plan, classification: "Competitive", referee: "" },
+  true,
 );
-assert.equal((await winner("state")).me.progress.points, 15);
 const { id: second } = await m("schedule", {
   ...plan,
+  classification: "Competitive",
+  capacity: 2,
   starts: date + "T09:00Z",
   ends: date + "T10:00Z",
   deadline: date + "T08:00Z",
   status: "Open",
 });
 const { id: seat } = await winner("join", { game: second, price: 30 });
-await m("status", { game: second, status: "Confirmed" });
-await s("check", { game: second, booking: seat, side: "B" });
+const rival = race[0].status === "fulfilled" ? q : p;
+const opponent = await rival("join", { game: second, price: 30 });
 await m(
+  "schedule",
+  {
+    ...plan,
+    id: second,
+    status: "Open",
+    capacity: 2,
+    classification: "Friendly",
+  },
+  true,
+);
+await m("status", { game: second, status: "Confirmed" });
+await s("check", { game: second, booking: opponent.id, side: "A" });
+await m("finish", { game: second }, true);
+await m("score", { game: second, a: 0, b: 1 }, true);
+await s("check", { game: second, booking: seat, side: "B" });
+await s(
   "score",
   { game: second, a: 0, b: 1, goals: { [seat]: 1 }, assists: { [seat]: 1 } },
   true,
 );
-await m("score", { game: second, a: 0, b: 1, assists: { [seat]: 1 } });
+await s("score", { game: second, a: 0, b: 1, assists: { [seat]: 1 } });
 const contribution = (await winner("state")).stats.find(
   (x) => x.game === second,
 );
@@ -276,7 +302,8 @@ assert.equal(contribution.assists, 1);
 assert.equal(contribution.contributions, 1);
 await m("score", { game: second, a: 0, b: 1 }, true);
 const earned = (await winner("state")).me.progress;
-assert.equal(earned.points, 30);
+assert.equal(earned.points, 0);
+assert.equal(contribution.xp_eligible, false);
 assert.equal(earned.tier, "Beginner");
 const casualPlayer = client();
 const tennis = catalogue.find((s) => s.name === "Tennis").id;
@@ -376,11 +403,12 @@ assert.equal((await winner("state")).me.progress.points, 0);
 await m("status", { game: mixed, status: "Confirmed" });
 await s("check", { game: mixed, booking: guest.id, side: "A" });
 await s("check", { game: mixed, booking: regular.id, side: "B" });
-await m("score", { game: mixed, a: 1, b: 0, goals: { [guest.id]: 1 } });
+await m("score", { game: mixed, a: 1, b: 0, goals: { [guest.id]: 1 } }, true);
+await m("finish", { game: mixed });
 const after = await casualPlayer("state");
 assert(
   after.notes.some(
-    (n) => n.game === mixed && n.topic === "Results" && !n.identity_id,
+    (n) => n.game === mixed && n.topic === "Bookings" && !n.identity_id,
   ),
 );
 await winner("inbox.read", { ids: [bookingUpdate.id] }, true);
@@ -389,7 +417,7 @@ assert.equal(after.stats.length, 0);
 assert.equal(after.me.progress.points, 0);
 assert.equal(after.bookings[0].participation, "casual");
 assert.equal(after.bookings[0].identity_id, null);
-assert(after.results.some((r) => r.game === mixed));
+assert(!after.results.some((r) => r.game === mixed));
 assert.equal(after.me.teams[0].id, newTeam.id);
 assert.equal(after.me.position, "Keeper");
 assert.equal((await winner("state")).stats.length, 0);
@@ -399,14 +427,14 @@ const footballInbox = await winner("state");
 assert(
   !footballInbox.notes.some((n) => n.game === mixed && n.topic === "Results"),
 );
-assert(footballInbox.notes.some((n) => n.topic === "Progress"));
+assert(!footballInbox.notes.some((n) => n.topic === "Progress"));
 await winner("inbox.read", { ids: [bookingUpdate.id] });
 assert(
   (await winner("state")).notes.find((n) => n.id === bookingUpdate.id).read_at,
 );
 await winner("inbox.preferences", { muted: [] });
-assert.equal((await winner("state")).me.progress.points, 40);
-assert.equal((await winner("state")).stats.length, 3);
+assert.equal((await winner("state")).me.progress.points, 0);
+assert.equal((await winner("state")).stats.length, 1);
 await winner("identity.switch", { identity: secondId.id });
 assert.equal((await winner("state")).me.progress.tier, "Beginner");
 const independent = client();
@@ -423,7 +451,7 @@ assert.equal(
 console.log(
   "PASS separate sport credit, club eligibility and casual result retention",
 );
-assert((await m("state")).results.some((x) => x.game === game));
+assert((await m("state")).results.some((x) => x.game === second));
 await a("user", {
   id: account.id,
   role: "manager",
@@ -486,6 +514,7 @@ const host = homeState.teams[0].id,
   guestClub = awayState.teams[0].id;
 const offer = {
   host,
+  classification: "Competitive",
   guest: guestClub,
   venue,
   starts: date + "T07:00Z",
@@ -511,6 +540,7 @@ const court = await m("facility", {
 });
 await m("schedule", { challenge, facility }, true);
 const fixture = { challenge, facility: court.id, referee: users[0].id };
+await m("schedule", { challenge, facility: court.id }, true);
 const { id: match } = await m("schedule", fixture);
 await m("schedule", fixture, true);
 await m(
@@ -574,9 +604,9 @@ const bSeat = await away("join", place);
 await m("status", { game: match, status: "Confirmed" });
 await s("check", { game: match, booking: aSeat.id, side: "B" }, true);
 await s("check", { game: match, booking: aSeat.id, side: "A" });
-await m("score", { game: match, a: 2, b: 1 }, true);
+await s("score", { game: match, a: 2, b: 1 }, true);
 await s("check", { game: match, booking: bSeat.id, side: "B" });
-await m("score", { game: match, a: 2, b: 1 });
+await s("score", { game: match, a: 2, b: 1 });
 const finished = (await away("state")).challenges.find(
   (c) => c.id === challenge,
 );
@@ -632,6 +662,7 @@ await a("competition.assign", assignment, true);
 const proposal = (await seasonView()).fixtures[0].proposal;
 const { id: finalGame } = await m("schedule", {
   challenge: proposal,
+  referee: "self",
   facility: court.id,
 });
 const ticket = { game: finalGame, price: 15 };
@@ -774,6 +805,7 @@ for (const kind of ["League", "Tournament"]) {
     const c = [p, home, away][clubs.indexOf(entry.club)];
     const scheduled = await m("schedule", {
       challenge: requested.proposal,
+      referee: "self",
       facility,
     });
     await c("challenge.nominate", {

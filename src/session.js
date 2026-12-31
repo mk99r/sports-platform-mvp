@@ -8,6 +8,7 @@ async function api(action, data) {
     "paid",
     "cancel",
     "score",
+    "finish",
     "correct",
     "appeal.open",
     "appeal.uphold",
