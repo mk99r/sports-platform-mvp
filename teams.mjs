@@ -8,7 +8,7 @@ export async function teamState(all, identity, teams) {
   const managed = teams.filter((t) => t.role === "Captain").map((t) => t.id);
   const roster = mine.length
     ? await all(
-        `select m.club,m.id,m.role,p.name,i.position,m.created_at,
+        `select m.club,m.id,m.role,m.deputy,m.shirt,m.assignment,m.availability,p.name,i.position,m.created_at,
  i.id=$2 as self from club_members m join profiles p on p.id=m.player
  join sport_identities i on i.id=m.identity_id and i.sport=$3
  where m.club=any($1::uuid[]) and m.left_at is null order by m.role,m.created_at`,
@@ -98,7 +98,72 @@ export async function manageTeam(
     return result;
   };
   const log = { club: club.id, identity: identity.id };
-  if (action === "team.update") {
+  if (["team.squad", "team.deputy", "team.availability"].includes(action)) {
+    const actor = await one(
+      "select * from club_members where identity_id=$1 and club=$2 and left_at is null for update",
+      identity.id,
+      club.id,
+    );
+    check(actor);
+    if (action === "team.availability") {
+      const availability = z
+        .enum(["Available", "Unavailable", "Unconfirmed"])
+        .parse(d.availability);
+      log.member = actor.id;
+      await save("club_members", { availability }, actor.id);
+    } else {
+      check(manages || (actor.deputy && action === "team.squad"));
+      const member = await one(
+        "select m.* from club_members m join sport_identities i on i.id=m.identity_id and i.sport=$3 where m.id=$1 and m.club=$2 and m.left_at is null for update of m",
+        id.parse(d.member),
+        club.id,
+        identity.sport,
+      );
+      check(member, "Choose a current member.");
+      log.member = member.id;
+      if (action === "team.deputy") {
+        check(manages && member.role === "Member");
+        const deputy = z.boolean().parse(d.deputy);
+        if (deputy) {
+          const previous = await one(
+            "update club_members set deputy=false where club=$1 and deputy and left_at is null returning identity_id",
+            club.id,
+          );
+          if (previous && previous.identity_id !== member.identity_id)
+            await notify(
+              previous.identity_id,
+              "Your vice-captain role has ended.",
+            );
+        }
+        await save("club_members", { deputy }, member.id);
+        await notify(
+          member.identity_id,
+          deputy
+            ? "You are now vice-captain. You can edit squad numbers and positions."
+            : "Your vice-captain role has ended.",
+        );
+      } else {
+        const shirt =
+          d.shirt === ""
+            ? null
+            : z.coerce.number().int().min(1).max(99).parse(d.shirt);
+        const assignment = z.string().trim().max(40).parse(d.assignment);
+        if (shirt)
+          check(
+            !(await one(
+              "select id from club_members where club=$1 and shirt=$2 and id<>$3 and left_at is null",
+              club.id,
+              shirt,
+              member.id,
+            )),
+            "That number is already taken.",
+          );
+        await save("club_members", { shirt, assignment }, member.id);
+        if (actor.id !== member.id)
+          await notify(member.identity_id, "Your squad details have changed.");
+      }
+    }
+  } else if (action === "team.update") {
     check(manages);
     const name = z.string().trim().min(2).max(60).parse(d.name);
     const recruiting = z.boolean().parse(d.recruiting);
@@ -129,7 +194,7 @@ export async function manageTeam(
         "Choose an active player.",
       );
       await save("club_members", { role: "Member" }, captain.id);
-      await save("club_members", { role: "Captain" }, member.id);
+      await save("club_members", { role: "Captain", deputy: false }, member.id);
       await all(
         "update team_requests set status='Revoked' where club=$1 and kind='Invite' and status='Pending' and expires_at>now()",
         club.id,

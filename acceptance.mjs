@@ -127,7 +127,26 @@ await p("team.respond", application);
 await p("team.respond", application, true);
 await q("team.update", opening, true);
 const target = (await p("state")).me.community.roster.find((m) => !m.self);
+const squad = { club, member: target.id, shirt: "9", assignment: "Forward" };
+await q("team.squad", squad, true);
+await q("team.deputy", { ...squad, deputy: true }, true);
+await p("team.deputy", { ...squad, deputy: true });
+await q("team.squad", squad);
+await q("team.update", opening, true);
+await q("team.availability", { club, availability: "Available" });
+const squadList = (await p("state")).me.community.roster;
+const assigned = squadList.find((m) => m.id === target.id);
+assert.deepEqual(
+  [assigned.shirt, assigned.assignment, assigned.availability, assigned.deputy],
+  [9, "Forward", "Available", true],
+);
+await p(
+  "team.squad",
+  { ...squad, member: squadList.find((m) => m.self && m.club === club).id },
+  true,
+);
 await p("team.remove", { club, member: target.id });
+await q("team.squad", squad, true);
 assert.equal((await q("state")).me.teams.length, 0);
 await p("team.invite", { club, code: candidate.player_code });
 const again = await response();
@@ -137,6 +156,9 @@ const concurrent = await Promise.allSettled([
 ]);
 assert.equal(concurrent.filter((r) => r.status === "fulfilled").length, 1);
 const current = (await p("state")).me.community.roster.find((m) => !m.self);
+assert.equal(current.deputy, false);
+assert.equal(current.shirt, null);
+await p("team.deputy", { club, member: current.id, deputy: true });
 await q("team.transfer", { club, member: current.id }, true);
 await p("team.transfer", { club, member: current.id });
 await p("team.update", opening, true);

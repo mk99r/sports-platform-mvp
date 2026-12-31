@@ -170,6 +170,7 @@ export function TeamTools({ db, team, run }) {
   const captain = team.role === "Captain";
   const [query, set] = useState("");
   const list = roster.filter((m) => m.club === team.id);
+  const self = list.find((m) => m.self);
   const items = requests.filter((r) => !r.mine && r.club === team.id);
   const pending = items.filter((r) => r.status === "Pending").length;
   const send = (action, data = {}, notice) =>
@@ -189,17 +190,97 @@ export function TeamTools({ db, team, run }) {
       </summary>
       {team.opening && team.recruiting && <p>Recruiting · {team.opening}</p>}
       <h3>Roster</h3>
+      <p>
+        {list.filter((m) => m.availability === "Available").length} of{" "}
+        {list.length} available ·{" "}
+        {list.filter((m) => m.availability === "Unconfirmed").length}{" "}
+        unconfirmed
+      </p>
+      {self && (
+        <Field
+          name="availability"
+          label="My team availability"
+          current={self.availability}
+          items={["Unconfirmed", "Available", "Unavailable"]}
+          onChange={(e) =>
+            send(
+              "availability",
+              { availability: e.target.value },
+              "Availability saved",
+            )
+          }
+        />
+      )}
+      <p>Visible to teammates. Confirm each fixture separately.</p>
       {list.map((m) => (
         <article className="teamItem" key={m.id}>
           <b>
+            {m.shirt && "#" + m.shirt + " "}
             {m.name}
             {m.self ? " (you)" : ""}
           </b>
           <small>
-            {[m.role, m.position, "Joined " + day(m.created_at)]
+            {[
+              m.deputy ? "Vice-captain" : m.role,
+              m.assignment || m.position,
+              m.availability,
+              "Joined " + day(m.created_at),
+            ]
               .filter(Boolean)
               .join(" · ")}
           </small>
+          {(captain || self?.deputy) && (
+            <details>
+              <summary>Squad details</summary>
+              <Form
+                key={[m.shirt, m.assignment].join()}
+                label="Save squad details"
+                on={(d) =>
+                  send("squad", { ...d, member: m.id }, "Squad updated")
+                }
+              >
+                <Field
+                  name="shirt"
+                  type="number"
+                  min={1}
+                  max={99}
+                  optional
+                  label="Squad number"
+                  value={m.shirt ?? ""}
+                />
+                <Field
+                  name="assignment"
+                  optional
+                  maxLength={40}
+                  label="Team position"
+                  value={m.assignment}
+                />
+              </Form>
+              {captain && !m.self && (
+                <>
+                  <p>
+                    One vice-captain can edit squad numbers and positions only.
+                  </p>
+                  <button
+                    onClick={() => {
+                      if (
+                        m.deputy ||
+                        !list.some((x) => x.deputy) ||
+                        confirm("Replace the current vice-captain?")
+                      )
+                        send(
+                          "deputy",
+                          { member: m.id, deputy: !m.deputy },
+                          "Leadership updated",
+                        );
+                    }}
+                  >
+                    {m.deputy ? "Revoke vice-captain" : "Make vice-captain"}
+                  </button>
+                </>
+              )}
+            </details>
+          )}
           {captain && !m.self && (
             <footer>
               <button

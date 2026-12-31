@@ -60,6 +60,82 @@ function Proof({ entry, db, open }) {
     <p>{text}</p>
   );
 }
+function TeamComparison({ entries }) {
+  const [first, pick] = useState(
+    Math.max(
+      0,
+      entries.findIndex((r) => r.mine),
+    ),
+  );
+  const [second, compareWith] = useState(first === 0 ? 1 : 0);
+  const a = entries[first] ? first : 0;
+  const b = entries[second] && second !== a ? second : a === 0 ? 1 : 0;
+  const metrics = [
+    ["Win rate", (r) => r.winRate + "%"],
+    ["Points per game", average],
+    ["Points", (r) => r.points],
+    ["Played", (r) => r.played],
+    ["W / D / L", (r) => [r.wins, r.draws, r.losses].join(" / ")],
+    ["For / against", (r) => r.scored + " / " + r.conceded],
+    ["Best win streak", (r) => r.best],
+    [
+      "Last five",
+      (r) => (
+        <span className="formRun">
+          {r.form.map((o, k) => (
+            <b key={k} data-outcome={o}>
+              {o}
+            </b>
+          ))}
+        </span>
+      ),
+    ],
+  ];
+  return (
+    <details open className="teamCompare">
+      <summary>{entries.length > 1 ? "Compare records" : "Team form"}</summary>
+      <div className="rankFilters">
+        {[a, b].map(
+          (value, i) =>
+            entries[value] && (
+              <label key={i}>
+                {i ? "Compare with" : "Selected entry"}
+                <select
+                  value={value}
+                  onChange={(e) => {
+                    const n = +e.target.value;
+                    if (i) compareWith(n);
+                    else {
+                      pick(n);
+                      compareWith(n === b ? a : b);
+                    }
+                  }}
+                >
+                  {entries.map((r, k) => (
+                    <option key={k} value={k} disabled={!!i && k === a}>
+                      {r.rank ? "#" + r.rank : "Qualifying"} · {r.name}
+                      {r.mine ? " •" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ),
+        )}
+      </div>
+      {metrics.map(([label, render]) => (
+        <div className="compareLine" key={label}>
+          <strong>{render(entries[a])}</strong>
+          <span>{label}</span>
+          <strong>{entries[b] && render(entries[b])}</strong>
+        </div>
+      ))}
+      <p>
+        Form runs from oldest to newest. Scores use the recorded match units for
+        this sport.
+      </p>
+    </details>
+  );
+}
 export function Rankings({ db, open, go, refresh }) {
   useEffect(() => {
     const update = () => refresh();
@@ -88,7 +164,14 @@ export function Rankings({ db, open, go, refresh }) {
   const selected = boards.find(
     (b) => b.size === size && b.season === (season || null),
   );
-  const subject = selected?.[team ? "teams" : "players"];
+  const [windowDays, setDays] = useState(policy.days);
+  const subject =
+    team && !season && windowDays !== policy.days
+      ? rankings.teamHistory?.find(
+          (b) => b.size === size && b.days === windowDays,
+        )?.teams
+      : selected?.[team ? "teams" : "players"];
+  const entries = [...(subject?.ranked || []), ...(subject?.placements || [])];
   const ranked = subject?.ranked || [];
   const mine = [
     ...ranked.filter((r) => r.mine),
@@ -132,10 +215,24 @@ export function Rankings({ db, open, go, refresh }) {
           Period
           <select
             aria-label="Ranking period"
-            value={season}
-            onChange={(e) => period(e.target.value)}
+            value={
+              season ||
+              (team && windowDays !== policy.days ? String(windowDays) : "")
+            }
+            onChange={(e) => {
+              const v = e.target.value;
+              const span = team && ["0", "30"].includes(v);
+              setDays(span ? Number(v) : policy.days);
+              period(span ? "" : v);
+            }}
           >
             <option value="">Last {policy.days} days</option>
+            {team && (
+              <>
+                <option value="30">Last 30 days</option>
+                <option value="0">All time</option>
+              </>
+            )}
             {events.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title} · {s.name}
@@ -202,6 +299,17 @@ export function Rankings({ db, open, go, refresh }) {
             </button>
           </div>
         )}
+        {team && entries.length > 0 && (
+          <TeamComparison
+            key={JSON.stringify([
+              size,
+              season,
+              windowDays,
+              entries.map((r) => r.name),
+            ])}
+            entries={entries}
+          />
+        )}
         {ranked.length ? (
           <table>
             <caption>Points per game</caption>
@@ -245,11 +353,15 @@ export function Rankings({ db, open, go, refresh }) {
           <p>
             {season
               ? "All completed fixtures in this season."
-              : "Played in the past " +
-                policy.days +
-                " days, starting " +
-                day(rankings.cutoff) +
-                "."}{" "}
+              : team && windowDays !== policy.days
+                ? windowDays
+                  ? "Last 30 days."
+                  : "All verified seasons."
+                : "Played in the past " +
+                  policy.days +
+                  " days, starting " +
+                  day(rankings.cutoff) +
+                  "."}{" "}
             {rules
               ? rules.win +
                 " points per win, " +

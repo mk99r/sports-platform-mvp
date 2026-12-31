@@ -91,6 +91,26 @@ function board(rows, teams, identity, clubs) {
         outcome === "Win" ? "wins" : outcome === "Draw" ? "draws" : "losses"
       ]++;
     }
+    if (teams) {
+      const outcomes = list.map((r) => result(r).outcome[0]);
+      let run = 0,
+        best = 0;
+      for (const o of outcomes) {
+        run = o === "W" ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+      record.form = outcomes.slice(-5);
+      record.best = best;
+      record.winRate = Math.round((record.wins * 100) / record.played);
+      record.scored = list.reduce(
+        (n, r) => n + (r.side === "A" ? r.a : r.b),
+        0,
+      );
+      record.conceded = list.reduce(
+        (n, r) => n + (r.side === "A" ? r.b : r.a),
+        0,
+      );
+    }
     if (mine) record.games = list.map(evidence);
     records.push(record);
   }
@@ -253,11 +273,12 @@ export function projectRankings(rows, sport, identity, teams, now) {
     });
   }
   const history = verified.filter((r) => r.identity === identity);
-  const boards = [];
+  const boards = [],
+    teamHistory = [];
   for (const size of sport.side_sizes) {
     const matches = verified.filter((r) => r.size === size);
     const bySeason = group(matches, (r) => r.season);
-    const make = (season, subset) => {
+    const make = (season, subset, teamOnly = false) => {
       // One club or doubles pair gets one result regardless of checked-in headcount.
       const sides = [];
       for (const groupRows of group(subset, (r) => r.game + r.side).values()) {
@@ -269,7 +290,7 @@ export function projectRankings(rows, sport, identity, teams, now) {
       return {
         size,
         season,
-        players: board(subset, false, identity, clubs),
+        players: teamOnly ? undefined : board(subset, false, identity, clubs),
         teams: board(sides, true, identity, clubs),
       };
     };
@@ -281,6 +302,13 @@ export function projectRankings(rows, sport, identity, teams, now) {
         ),
       ),
     );
+    if (size > 1)
+      for (const days of [30, 0]) {
+        const subset = days
+          ? matches.filter((r) => +new Date(r.starts) >= now - days * 86400000)
+          : matches;
+        teamHistory.push({ size, days, teams: make(null, subset, true).teams });
+      }
     for (const [season, list] of bySeason) boards.push(make(season, list));
   }
   return {
@@ -297,6 +325,7 @@ export function projectRankings(rows, sport, identity, teams, now) {
     cutoff,
     now,
     boards,
+    teamHistory,
     pending,
     progress: progress(history, sport.records_goals),
   };

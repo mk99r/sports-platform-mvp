@@ -167,3 +167,9 @@ No database migration is required after 014. Deploy analytics.mjs alongside the 
 The provisional per-match rating starts at five, adds two for a win or one for a draw, and adds 0.6 per performance point up to three more. Football uses three per goal and two per assist. Other sports use the weights in sportStats.mjs. A unique highest rating with complete participant statistics earns Player of the Match. Older football score-only records have zero-valued contribution fields. Records with absent breakdowns in other sports have no individual bonus. Scores and badges recalculate after a withdrawal, appeal or correction. Downloaded images and historical notifications do not update retroactively.
 
 Lifetime badges include ten appearances, five straight wins, a perfect rating, Player of the Match and three single-match statistical thresholds per sport. See analytics.mjs for the thresholds. These distinctions have no effect on XP, the 100-point career rating, season standings or promotion.
+
+## Team management and rankings
+
+Apply supabase/migrations/015_squads.sql once after 014 on hosted databases before deploying the backend and rebuilt client. Local startup runs this migration automatically. Existing memberships default to unconfirmed availability, no number, no position override and no deputy privileges. Partial indexes enforce unique active numbers and a single active deputy per club. Rejoining creates a fresh membership. Captain transfers clear deputy status on the promoted member.
+
+Ranking comparisons are computed on read with the existing verification and dispute rules. The default window is still 90 days. Scores use the recorded side totals, with any deciding side counted in the outcome only. Team filters do not change player progression or standings.

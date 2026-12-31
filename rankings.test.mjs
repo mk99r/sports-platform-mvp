@@ -360,6 +360,16 @@ try {
     board.teams.ranked.map((r) => r.played),
     [5, 5],
   );
+  for (const r of board.teams.ranked) {
+    assert.equal(r.form.length, 5);
+    assert.equal(r.winRate, 20 * r.wins);
+    assert.ok(Number.isFinite(r.scored - r.conceded));
+  }
+  assert.equal(
+    data.teamHistory.find((b) => b.size === board.size && b.days === 0).teams
+      .ranked[0].played,
+    6,
+  );
   assert.equal(
     data.boards.find((b) => b.season === season.id).teams.ranked[0].played,
     6,

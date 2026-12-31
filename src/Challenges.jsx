@@ -230,7 +230,19 @@ export function Lineup({ db, c, run, open }) {
                   <Field
                     name="member"
                     label="Select player"
-                    items={options(members)}
+                    items={options(
+                      members.map((m) => ({
+                        ...m,
+                        name: [
+                          m.name,
+                          m.shirt && "#" + m.shirt,
+                          m.assignment,
+                          m.availability,
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                      })),
+                    )}
                   />
                 </Form>
               ) : (

@@ -91,3 +91,9 @@ Open the avatar and scroll to Performance. Select a season, the last seven days,
 Under Rankings, choose Verified for actual sport records or Demo for fictional profiles. Scroll to Compare for a radar chart, player statistics and head-to-head results. Only games on opposing sides count. Individual stat axes use the larger of the two totals. Win rate and rating use a 100-point scale. Missing statistics are shown as dashes. Demo profiles have aggregate totals only, so they have no time windows, improvement trends, head-to-head history or reports.
 
 Use Leaders to select statistics. Most improved compares the last three match ratings with the prior three in the same period. Only positive changes are listed. The operating system share sheet or PNG download is available inside a verified report.
+
+## Team management and rankings
+
+Open Profile, choose a sport and expand Manage team or View roster. Set your availability for this team. Captains can open Squad details to assign a number (1–99), set a position or appoint one vice-captain. The vice-captain can edit numbers and positions. Clearing a position returns to the sport profile position. Availability helps with nominations and does not change any booking or confirmed lineup.
+
+In Rankings, scroll to Competition records, choose a team format and open Teams or Pairs. Select 30 days, 90 days, all time or a season. Compare two entries using the selectors above their form, win rates, points and scores. A team needs five verified games in the selected period and format for a public rank. Your own qualifying record is visible earlier.

@@ -536,6 +536,15 @@ test("captain recruits and manages a player on mobile", async ({
   await page.getByLabel("Team name").fill("RAK Hoops");
   await press(page, "Create team now");
   await page.getByText("Manage team", { exact: true }).click();
+  await page.getByLabel("My team availability").selectOption("Available");
+  await expect(page.getByText("Availability saved")).toBeVisible();
+  await page.getByText("Squad details", { exact: true }).click();
+  await page.getByLabel("Squad number").fill("23");
+  await page.getByLabel("Team position").fill("Guard");
+  await press(page, "Save squad details");
+  await expect(
+    page.locator(".teamTools").filter({ hasText: "Manage team" }).first(),
+  ).toContainText("Guard");
   await page.getByText("Team settings & recruitment").click();
   await page.getByLabel("Open recruitment").check();
   await page.getByLabel("Players needed").fill("Point guard on Fridays");
@@ -806,6 +815,8 @@ test("season from registration to published league standings", async ({
   await expect(player.locator(".boardRow")).toHaveCount(10);
   await player.getByLabel("Ranking format").selectOption("2");
   await click(player, "Pairs");
+  await player.getByLabel("Ranking period").selectOption("0");
+  await player.getByLabel("Ranking period").selectOption("30");
   await expect(player.locator(".rankPanel").first()).toContainText("Pairs");
   await player.getByLabel("Ranking format").selectOption("1");
   expect(
@@ -905,6 +916,38 @@ test("season from registration to published league standings", async ({
   const save = player.waitForEvent("download");
   await click(player, "Share or save scorecard");
   await (await save).saveAs("test-results/scorecard.png");
+  snapshot.rankings.players = [];
+  const pairs = snapshot.rankings.boards.find(
+    (b) => b.size === 2 && !b.season,
+  ).teams;
+  pairs.ranked = ["Falcons", "Dunes", "Waves"].map((name, i) => ({
+    name,
+    rank: i + 1,
+    played: 5,
+    wins: 5 - i,
+    losses: i,
+    draws: 0,
+    points: 3 * (5 - i),
+    winRate: 100 - i * 20,
+    best: 5 - i,
+    scored: 10 - 2 * i,
+    conceded: i * 2,
+    form: Array.from("WWWWW".slice(i) + "L".repeat(i)),
+  }));
+  await player.goto("/#Rankings");
+  await player.reload();
+  await player.getByLabel("Ranking format").selectOption("2");
+  await click(player, "Pairs");
+  const comparison = player.locator(".teamCompare");
+  await comparison.getByLabel("Compare with").selectOption("2");
+  await expect(comparison).toContainText("60%");
+  await expect(comparison.locator(".formRun b")).toHaveCount(10);
+  expect(
+    await player.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await comparison.screenshot({ path: "test-results/team-comparison.png" });
   await player.close();
   await peer.close();
 });
