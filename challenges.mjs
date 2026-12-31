@@ -37,7 +37,8 @@ export async function challengeState(all, me, i) {
   if ((!i && player) || me.role === "staff") return [];
   const rows = await all(
     `select c.id,c.fixture,c.classification,c.sport,c.venue,c.host,c.guest,c.host_name,c.guest_name,c.starts,c.ends,c.price,c.side_size,
- v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,
+ v.name venue_name,s.name sport_name,g.id game,f.name pitch,r.a,r.b,r.decider,r.ranking_verified_at verified,
+ exists(select 1 from result_appeals a where a.game=g.id and a.decision is null) disputed,
  case when g.id is not null then g.status when c.status in ('Proposed','Accepted') and c.starts<=now() then 'Expired' else c.status end status
  from challenges c join sports s on s.id=c.sport join venues v on v.id=c.venue
  left join matches g on g.challenge=c.id left join facilities f on f.id=g.facility left join match_results r on r.game=g.id
@@ -59,7 +60,28 @@ export async function challengeState(all, me, i) {
           games,
         )
       : [];
-    for (const c of rows) c.lineup = lineup.filter((l) => l.game === c.game);
+    const responses = games.length
+      ? await all(
+          `select a.game,a.member,a.response from fixture_availability a
+join club_members cm on cm.id=a.member and cm.left_at is null
+join club_members mine on mine.club=cm.club and mine.identity_id=$1 and mine.left_at is null
+where a.game=any($2::uuid[]) and (mine.role='Captain' or mine.id=cm.id)`,
+          i.id,
+          games,
+        )
+      : [];
+    const help = games.length
+      ? await all(
+          "select h.game,h.club from fixture_help h join club_members m on m.club=h.club where m.identity_id=$1 and m.left_at is null and h.game=any($2::uuid[])",
+          i.id,
+          games,
+        )
+      : [];
+    for (const c of rows) {
+      c.lineup = lineup.filter((l) => l.game === c.game);
+      c.responses = responses.filter((r) => r.game === c.game);
+      c.help = help.filter((h) => h.game === c.game).map((h) => h.club);
+    }
   }
   return rows;
 }
@@ -184,7 +206,15 @@ export async function challengeAction(
     await audit({ challenge: c.id, status });
     return {};
   }
-  check(i && ["challenge.nominate", "challenge.release"].includes(action));
+  check(
+    i &&
+      [
+        "challenge.nominate",
+        "challenge.release",
+        "challenge.availability",
+        "challenge.help",
+      ].includes(action),
+  );
   const g = await one(
     `select m.id,c.host,c.guest,c.side_size,m.format from matches m join challenges c on c.id=m.challenge
  where m.id=$1 and m.sport_id=$2 and m.status='Open' and m.deadline>now() for update of m`,
@@ -200,6 +230,58 @@ export async function challengeAction(
     club,
     i.id,
   );
+  if (action === "challenge.availability") {
+    const member = await one(
+      "select id from club_members where club=$1 and identity_id=$2 and left_at is null for update",
+      club,
+      i.id,
+    );
+    check(member, "Join this team first.");
+    check(
+      !(await one(
+        "select id from challenge_lineup where game=$1 and identity_id=$2",
+        g.id,
+        i.id,
+      )),
+      "Resolve your existing nomination or booking first.",
+    );
+    const response = z
+      .enum(["Available", "Maybe", "Unavailable"])
+      .parse(d.response);
+    await all(
+      "insert into fixture_availability(game,member,response) values($1,$2,$3) on conflict(game,member) do update set response=excluded.response",
+      g.id,
+      member.id,
+      response,
+    );
+    return {};
+  }
+  if (action === "challenge.help") {
+    check(captain, "Only the team captain can request replacement help.");
+    if (z.boolean().parse(d.enabled)) {
+      const { n } = await one(
+        "select count(*)::int n from challenge_lineup where game=$1 and side=$2",
+        g.id,
+        side,
+      );
+      check(
+        n < g.side_size,
+        "Release a pending nomination before requesting a replacement.",
+      );
+      await all(
+        "insert into fixture_help(game,club) values($1,$2) on conflict do nothing",
+        g.id,
+        club,
+      );
+    } else
+      await all(
+        "delete from fixture_help where game=$1 and club=$2",
+        g.id,
+        club,
+      );
+    await audit({ game: g.id, club, enabled: d.enabled });
+    return {};
+  }
   if (action === "challenge.release") {
     const row = await one(
       "select * from challenge_lineup where id=$1 and game=$2 and side=$3 and booking is null",
@@ -225,6 +307,14 @@ export async function challengeAction(
     check(member, "Choose an active member.");
     check(
       !(await one(
+        "select member from fixture_availability where game=$1 and member=$2 and response='Unavailable'",
+        g.id,
+        member.id,
+      )),
+      "This player is unavailable for this fixture.",
+    );
+    check(
+      !(await one(
         "select id from challenge_lineup where game=$1 and identity_id=$2",
         g.id,
         member.identity_id,
@@ -248,10 +338,17 @@ export async function challengeAction(
       name: member.name,
       identity_id: member.identity_id,
     });
+    await all(
+      "delete from fixture_help where game=$1 and club=$2 and (select count(*) from challenge_lineup where game=$1 and side=$3)>=$4",
+      g.id,
+      club,
+      side,
+      g.side_size,
+    );
     await tell(
       all,
       [member.identity_id],
-      "Confirm your place in Profile · " + g.format,
+      "Confirm your place in Teams · " + g.format,
     );
   }
   await audit({ game: g.id, club, member: d.member, entry: d.entry });

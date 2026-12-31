@@ -123,3 +123,11 @@ Tournaments shows seasons hosted in your profile city by default. Choose Whole c
 In Play, select your active sport and expand Request a time. Choose a venue and start in Dubai time within the 14-day calendar. You can withdraw a request until its start. When the venue publishes a game for that exact sport and time, use View game to book separately.
 
 In Schedule, expand Preferred times. Counts group by venue, sport and exact start. Plan game opens a draft using an available 60-minute slot when possible. Review format, duration, capacity, price, officials and publication status before saving. Staff with publishing permission can see their venue's counts in Assignments.
+
+## Team fixtures
+
+In Teams → My teams, choose a team if you have several. Upcoming games from direct challenges and team competitions share one schedule. Select your availability for each fixture before nomination. Captains can review replies and nominate members. Players confirm their own places through checkout. Use Challenges for invitations and Tournaments for the full season.
+
+If a side is short, its captain can select Ask venue for replacements. Venue staff see requests for assigned matches in Assignments. Managers see them in Schedule and Matches. Coordinate a replacement manually, invite them to the team, then nominate them. Filling the remaining nomination slots clears the request. Reopen it if someone declines.
+
+Fixture history includes completed and cancelled games. The win, draw and loss summary counts verified competitive results without an open dispute. It is separate from ranking eligibility. A friendly is participation only.

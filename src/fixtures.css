@@ -1,0 +1,26 @@
+.teamFixtures article {
+  border-top: 1px solid #263c52;
+  padding: 12px 0;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.teamFixtures article small {
+  color: #bdcbdc;
+  line-height: 1.45;
+}
+.teamFixtures article > b {
+  color: #38e1ee;
+  font-size: 13px;
+}
+.teamFixtures .link {
+  text-align: left;
+  display: block;
+}
+.teamFixtures summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.teamFixtures .fixtureSide {
+  border-radius: 4px;
+}

@@ -205,6 +205,17 @@ group by r.venue,v.name,s.name,i.sport,r.starts order by r.starts,interested des
               me.venue || null,
             )
           : [],
+      replacementRequests:
+        player || !ids.length
+          ? []
+          : await all(
+              `select h.game,t.name, c.side_size-count(l.id)::int needed
+from fixture_help h join matches m on m.id=h.game join challenges c on c.id=m.challenge join clubs t on t.id=h.club
+left join challenge_lineup l on l.game=h.game and l.side=case when c.host=h.club then 'A' else 'B' end
+where h.game=any($1::uuid[]) and m.status='Open' and m.deadline>now()
+group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
+              ids,
+            ),
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
       rankings: ranking,

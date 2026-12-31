@@ -182,8 +182,18 @@ export function Lineup({ db, c, run, open }) {
           (t) => t.id === club && t.role === "Captain",
         );
         const entries = c.lineup.filter((l) => l.side === side);
+        const answers = new Map(
+          (c.responses || []).map((r) => [r.member, r.response]),
+        );
+        const mine = db.me.community.roster.find(
+          (m) => m.club === club && m.self,
+        );
+        const requested = c.help?.includes(club);
         const members = db.me.community.roster.filter(
           (m) => m.club === club && !entries.some((l) => l.member === m.id),
+        );
+        const eligible = members.filter(
+          (m) => answers.get(m.id) !== "Unavailable",
         );
         return (
           <div className="fixtureSide" key={side}>
@@ -191,6 +201,42 @@ export function Lineup({ db, c, run, open }) {
               {side} · {side === "A" ? c.host_name : c.guest_name} ·{" "}
               {entries.filter((l) => l.confirmed).length}/{c.side_size}
             </b>
+            {unlocked && mine && !c.lineup.some((l) => l.self) && (
+              <Field
+                name="fixtureResponse"
+                label="My availability for this fixture"
+                current={answers.get(mine.id) || ""}
+                items={[
+                  ["", "Not answered"],
+                  "Available",
+                  "Maybe",
+                  "Unavailable",
+                ]}
+                onChange={(e) =>
+                  e.target.value &&
+                  run(
+                    "challenge.availability",
+                    { game: c.game, club, response: e.target.value },
+                    null,
+                    "Fixture availability saved",
+                  )
+                }
+              />
+            )}
+            {unlocked && captain && members.length > 0 && (
+              <details>
+                <summary>
+                  Squad responses ·{" "}
+                  {members.filter((m) => answers.has(m.id)).length}/
+                  {members.length}
+                </summary>
+                {members.map((m) => (
+                  <small key={m.id}>
+                    {m.name} · {answers.get(m.id) || "Not answered"}
+                  </small>
+                ))}
+              </details>
+            )}
             {entries.map((l) => (
               <div key={l.id}>
                 <small>
@@ -232,9 +278,9 @@ export function Lineup({ db, c, run, open }) {
             {unlocked &&
               captain &&
               entries.length < c.side_size &&
-              (members.length ? (
+              (eligible.length ? (
                 <Form
-                  key={members.map((m) => m.id).join()}
+                  key={eligible.map((m) => m.id).join()}
                   label="Nominate"
                   on={(d) =>
                     run(
@@ -249,13 +295,13 @@ export function Lineup({ db, c, run, open }) {
                     name="member"
                     label="Select player"
                     items={options(
-                      members.map((m) => ({
+                      eligible.map((m) => ({
                         ...m,
                         name: [
                           m.name,
                           m.shirt && "#" + m.shirt,
                           m.assignment,
-                          m.availability,
+                          answers.get(m.id) || "Not answered",
                         ]
                           .filter(Boolean)
                           .join(" · "),
@@ -264,8 +310,27 @@ export function Lineup({ db, c, run, open }) {
                   />
                 </Form>
               ) : (
-                <p>Recruit more players to complete this side.</p>
+                <p>
+                  No eligible players left. Recruit a teammate or ask the venue
+                  for help.
+                </p>
               ))}
+            {unlocked && captain && entries.length < c.side_size && (
+              <button
+                onClick={() =>
+                  run(
+                    "challenge.help",
+                    { game: c.game, club, enabled: !requested },
+                    null,
+                    requested ? "Request withdrawn" : "Venue notified",
+                  )
+                }
+              >
+                {requested
+                  ? "Withdraw replacement request"
+                  : "Ask venue for replacements"}
+              </button>
+            )}
           </div>
         );
       })}

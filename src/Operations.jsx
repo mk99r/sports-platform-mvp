@@ -185,6 +185,15 @@ export function Operations({ db, sign, run, busy, toast }) {
       )}
     </>
   );
+  const replacements = db.replacementRequests.map((r) => {
+    const game = games.find((g) => g.id === r.game);
+    return (
+      <button key={r.game + r.name} onClick={() => open(game)}>
+        Replacement help · {r.name} · {r.needed} needed · {game.sport} ·{" "}
+        {day(game.starts)} {time(game.starts)}
+      </button>
+    );
+  });
   let body;
   if (admin && view === "Tournaments")
     body = <Competitions db={db} run={run} open={open} />;
@@ -316,6 +325,7 @@ export function Operations({ db, sign, run, busy, toast }) {
   if (view === "Assignments" || view === "Matches")
     body = (
       <>
+        {replacements}
         {!owner && <Demand db={db} />}
         {owner && (
           <>
@@ -468,6 +478,7 @@ export function Operations({ db, sign, run, busy, toast }) {
       </section>
     ) : (
       <>
+        {replacements}
         <Demand db={db} schedule={schedule} />
         <VenueChallenges db={db} run={run} go={go} />
         <div className="controls">

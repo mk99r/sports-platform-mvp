@@ -700,6 +700,21 @@ test("two captains and venue confirm a private team fixture", async ({
   await click(manager, "Schedule");
   await click(manager, "Schedule fixture");
   await expect(manager.getByText("Fixture scheduled")).toBeVisible();
+  await page.reload();
+  await click(page, "Teams");
+  await expect(page.locator(".teamFixtures")).toContainText("Falcons BC");
+  const answer = page.getByLabel("My availability for this fixture");
+  await answer.selectOption("Unavailable");
+  await expect(page.locator(".teamFixtures")).toContainText(
+    "No eligible players",
+  );
+  await click(page, "Ask venue for replacements");
+  await expect(page.getByText("Withdraw replacement request")).toBeVisible();
+  await manager.reload();
+  await click(manager, "Schedule");
+  await expect(manager.getByText(/Replacement help/)).toBeVisible();
+  await answer.selectOption("Available");
+  await expect(answer).toHaveValue("Available");
   for (const p of [page, other]) {
     await p.reload();
     await click(p, "Nominate");
@@ -722,6 +737,17 @@ test("two captains and venue confirm a private team fixture", async ({
   await page.screenshot({ path: "test-results/fixture.png" });
   await manager.reload();
   await click(manager, "Schedule");
+  await expect(manager.getByText(/Replacement help/)).toHaveCount(0);
+  const game = (await api(page, "state")).challenges.find(
+    (c) => c.guest_name === "Falcons BC",
+  ).game;
+  await api(manager, "finish", { game });
+  await click(page, "Teams");
+  await page.getByText("Fixture history", { exact: false }).click();
+  await expect(page.locator(".teamFixtures")).toContainText(
+    "Participation only",
+  );
+  await expect(page.locator(".teamFixtures")).toContainText("0 played");
   await manager.close();
   await other.close();
 });

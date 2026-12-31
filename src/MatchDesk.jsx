@@ -45,6 +45,15 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
           </h2>
           <b className="badge">{status(g)}</b>
         </div>
+        {db.replacementRequests
+          .filter((r) => r.game === g.id)
+          .map((r) => (
+            <p key={r.name}>
+              {r.name} needs {r.needed} replacement(s). Coordinate with the
+              captain. Replacements must join the team and confirm their own
+              place.
+            </p>
+          ))}
         <p>
           <MapPin />
           {g.club} · {g.pitch} · {g.location}

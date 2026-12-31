@@ -195,3 +195,7 @@ Only published individual games appear in the public game feed. A Full game may 
 ## Preferred times (019)
 
 Apply supabase/migrations/019_play_interest.sql after 018 before deploying the server and player UI. Local startup applies this additive migration once. Requests belong to the active sporting identity. Unique keys prevent duplicate venue and time entries for an identity. Only future requests appear. Past entries remain stored pending a retention decision. No booking, waitlist, payment, hold or sporting credit is created. Managers and staff with publication permission see only their venue's aggregate demand. Administrators see all venues. A suggested start is checked against opening hours. Scheduling still performs the authoritative availability check.
+
+## Team fixture coordination (020)
+
+Back up first. Apply supabase/migrations/020_fixture_squads.sql after 019 before deploying the application. Local startup applies it automatically. Responses are per game and active membership. Only the member and their captain receive individual responses. Replacement requests are per team and game, visible to venue operators through their existing match scope. No public recruitment post, automatic assignment, payment, hold or scoring change is made.

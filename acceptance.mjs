@@ -563,7 +563,29 @@ const nomination = {
   member: homeState.community.roster[0].id,
 };
 await away("challenge.nominate", nomination, true);
+const reply = { game: match, club: host, response: "Unavailable" };
+await away("challenge.availability", reply, true);
+await home("challenge.availability", reply);
+await home("challenge.nominate", nomination, true);
+assert.equal(
+  (await away("state")).challenges.find((c) => c.game === match).responses
+    .length,
+  0,
+);
+await home("challenge.availability", { ...reply, response: "Available" });
+await away("challenge.help", { game: match, club: host, enabled: true }, true);
+await home("challenge.help", { game: match, club: host, enabled: true });
+assert(
+  (await m("state")).replacementRequests.some(
+    (r) => r.game === match && r.needed === 1,
+  ),
+);
 await independent("club.join", { code: homeState.teams[0].invite_code });
+await independent(
+  "challenge.help",
+  { game: match, club: host, enabled: true },
+  true,
+);
 await independent("club.join", { code: awayState.teams[0].invite_code });
 const dual = (await independent("state")).me.community.roster.filter(
   (r) => r.self,
@@ -581,6 +603,8 @@ await away(
   },
   true,
 );
+assert(!(await m("state")).replacementRequests.some((r) => r.game === match));
+await independent("challenge.availability", reply, true);
 await independent("club.leave", { club: host });
 await independent("join", place, true);
 await home("challenge.nominate", nomination);
