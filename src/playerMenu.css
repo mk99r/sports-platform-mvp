@@ -1,0 +1,123 @@
+body:has(#playerMenu[open]) {
+  overflow: hidden;
+}
+#playerMenu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid #23425c;
+  width: min(340px, 88vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  color: #f4f9ff;
+  background: linear-gradient(150deg, #102843, #041021 42%, #020917);
+  box-shadow: 12px 0 54px #0006;
+  overscroll-behavior: contain;
+}
+#playerMenu::backdrop {
+  background: #010811b8;
+  backdrop-filter: blur(4px);
+}
+.drawerBody {
+  min-height: 100%;
+  padding: max(18px, env(safe-area-inset-top)) 18px
+    max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drawerTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 23px;
+  padding-left: 10px;
+}
+.drawerIdentity {
+  border-bottom: 1px solid #233c55;
+  margin: 8px 10px 14px;
+  padding-bottom: 18px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.drawerIdentity small {
+  display: block;
+  color: #38e2f3;
+  margin-top: 6px;
+  font-size: 13px;
+}
+#playerMenu .drawerLink {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 13px 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+  border-radius: 12px;
+}
+#playerMenu .drawerLink:is(:hover, :focus-visible) {
+  background: #123453;
+}
+.drawerLink svg {
+  color: #28dff3;
+  width: 21px;
+}
+.drawerLink svg:last-child {
+  margin-left: auto;
+  color: #89a6c4;
+  width: 17px;
+}
+.drawerLink small {
+  color: #23ebff;
+}
+#playerMenu .drawerExit {
+  color: #ffabb3;
+  margin-top: auto;
+}
+.drawerExit svg {
+  color: inherit;
+}
+.athlete .mast .menuTrigger {
+  margin-right: 6px;
+  padding: 0;
+  width: 40px;
+  min-width: 40px;
+  background: transparent;
+  border: 0;
+}
+.athlete
+  .personal
+  :is(
+    .sportSwitcher,
+    .editProfile,
+    .teamList,
+    .challenges,
+    .analysisBox,
+    .pastGames
+  ) {
+  scroll-margin-top: 16px;
+}
+@media (max-width: 420px) {
+  .athlete header.mast {
+    padding-inline: 8px;
+  }
+  .athlete header.mast .logo {
+    font-size: 21px;
+    gap: 5px;
+  }
+  .athlete header.mast button {
+    min-width: 38px;
+    width: 38px;
+    padding: 0;
+  }
+  .athlete header.mast .portrait {
+    height: 38px;
+  }
+}

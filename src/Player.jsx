@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
+  Menu,
+  X,
+  UserRound,
+  UsersRound,
+  Swords,
+  Activity,
+  History,
+  ArrowLeftRight,
+  Pencil,
+  ChevronRight,
   House,
   Trophy,
   CalendarDays,
@@ -18,6 +28,17 @@ import { Profile } from "./Profile";
 import { GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
 import { Inbox } from "./Inbox";
+import "./playerMenu.css";
+const shortcuts = [
+  ["My profile", UserRound, "Profile"],
+  ["Notifications", Bell, "Notifications"],
+  ["Switch sport", ArrowLeftRight, "Profile", ".sportSwitcher"],
+  ["My teams", UsersRound, "Profile", ".teamList"],
+  ["Challenges", Swords, "Profile", ".challenges"],
+  ["Performance", Activity, "Profile", ".analysisBox"],
+  ["Match history", History, "Profile", ".pastGames"],
+  ["Edit profile", Pencil, "Profile", ".editProfile"],
+];
 const tabs = {
   Home: House,
   Tournaments: Trophy,
@@ -56,7 +77,23 @@ export function Player({
   const [initialSetup] = useState(setup);
   const [selection, setSelection] = useState({});
 
+  const drawer = useRef();
   const heading = useRef();
+  function visit(view, selector) {
+    drawer.current.close();
+    go(view);
+    run("state");
+    if (selector)
+      requestAnimationFrame(() => {
+        const section = heading.current?.querySelector(selector);
+        if (!section) return;
+        if (section.tagName === "DETAILS") section.open = true;
+        const target = section.querySelector("summary,h2") || section;
+        if (target.tagName !== "SUMMARY") target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        section.scrollIntoView({ block: "start" });
+      });
+  }
   const upcoming = games.filter(
     (g) =>
       !["Completed", "Cancelled"].includes(g.status) &&
@@ -81,6 +118,7 @@ export function Player({
       finishSetup();
     }
     function pop() {
+      drawer.current?.close();
       M("");
       setRoute(route());
       requestAnimationFrame(() =>
@@ -122,6 +160,15 @@ export function Player({
   return (
     <div className="athlete" aria-busy={busy}>
       <header className="mast">
+        <button
+          className="menuTrigger"
+          aria-label="Open menu"
+          aria-haspopup="dialog"
+          aria-controls="playerMenu"
+          onClick={() => drawer.current.showModal()}
+        >
+          <Menu />
+        </button>
         <Logo {...settings} />
 
         <button
@@ -164,6 +211,59 @@ export function Player({
           </button>
         )}
       </header>
+      <dialog
+        ref={drawer}
+        id="playerMenu"
+        aria-label="Player menu"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) drawer.current.close();
+        }}
+      >
+        <div className="drawerBody">
+          <div className="drawerTitle">
+            <strong>Menu</strong>
+            <button
+              aria-label="Close menu"
+              onClick={() => drawer.current.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="drawerIdentity">
+            {me.name}
+            <small>
+              {me.identity.name} · {me.progress.tier}
+            </small>
+          </div>
+          {shortcuts.map(([label, Icon, page, selector]) => {
+            if (label === "Challenges" && !me.teams.length) return null;
+            const count = page === "Notifications" ? unread : 0;
+            return (
+              <button
+                className="drawerLink"
+                key={label}
+                onClick={() => visit(page, selector)}
+              >
+                <Icon />
+                {label}
+                {count > 0 && <small>{count}</small>}
+                <ChevronRight />
+              </button>
+            );
+          })}
+          <button
+            className="drawerLink drawerExit"
+            onClick={() => {
+              drawer.current.close();
+              history.replaceState({}, "", location.pathname);
+              sign("logout");
+            }}
+          >
+            <LogOut />
+            Sign out
+          </button>
+        </div>
+      </dialog>
       <nav aria-label="Player">
         {Object.entries(tabs).map(([tab, Icon]) => (
           <button

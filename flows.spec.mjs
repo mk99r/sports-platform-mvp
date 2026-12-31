@@ -148,6 +148,25 @@ test("player accessibility and responsive layouts", async ({ page }) => {
       ),
     ).toBe(true);
   }
+  const drawer = page.getByRole("dialog", { name: "Player menu" });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 930 });
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(drawer).toBeVisible();
+    await page.screenshot({ path: "test-results/menu-" + width + ".png" });
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await drawer.getByText("My teams").click();
+    await expect(page.locator(".teamList h2")).toBeInViewport();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await drawer.getByText("Switch sport").click();
+    await expect(page.locator(".sportSwitcher")).toHaveAttribute("open", "");
+    await page
+      .getByRole("navigation", { name: "Player" })
+      .getByText("Home")
+      .click();
+  }
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
