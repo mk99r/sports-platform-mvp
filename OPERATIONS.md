@@ -191,3 +191,7 @@ The cutoff is result creation. Existing results keep policy 1 and their existing
 New results use policy 2. Friendly attendance never creates performance records. Competitive statistics follow submission for checked-in participants with a matching identity. XP and streak eligibility require independent verification and no unresolved appeal. Existing verified season criteria still govern competitive boards and tiers. Standalone games do not enter season standings.
 
 Only published individual games appear in the public game feed. A Full game may accept waitlist entries before cutoff. Finished reflects scheduled end or completion and does not certify a result. Staff publication permission covers assigned individual drafts only. Team challenge delegation is per membership. Neither grant confers scoring rights.
+
+## Preferred times (019)
+
+Apply supabase/migrations/019_play_interest.sql after 018 before deploying the server and player UI. Local startup applies this additive migration once. Requests belong to the active sporting identity. Unique keys prevent duplicate venue and time entries for an identity. Only future requests appear. Past entries remain stored pending a retention decision. No booking, waitlist, payment, hold or sporting credit is created. Managers and staff with publication permission see only their venue's aggregate demand. Administrators see all venues. A suggested start is checked against opening hours. Scheduling still performs the authoritative availability check.

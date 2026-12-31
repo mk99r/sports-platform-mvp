@@ -183,6 +183,28 @@ export async function operate(
       me,
       settings: admin ? settings : { brand: settings.brand },
       games,
+      interestVenues: identity
+        ? await all(
+            "select distinct v.id,v.name from venues v join facilities f on f.venue=v.id join facility_availability a on a.facility=f.id join sports s on s.id=f.sport where v.active and f.active and s.active and f.sport=$1 order by v.name",
+            identity.sport,
+          )
+        : [],
+      interest: identity
+        ? await all(
+            "select r.id,r.venue,r.starts,v.name from play_interest r join venues v on v.id=r.venue where r.identity_id=$1 and r.starts>now() order by r.starts",
+            identity.id,
+          )
+        : admin || manager || (staff && me.can_publish)
+          ? await all(
+              `select r.venue,v.name,s.name sport_name,i.sport,r.starts,count(*)::int interested
+from play_interest r join sport_identities i on r.identity_id=i.id join profiles p on p.id=i.player
+join venues v on v.id=r.venue join sports s on s.id=i.sport
+where r.starts>now() and p.active and v.active and s.active and ($1::boolean or r.venue=$2)
+group by r.venue,v.name,s.name,i.sport,r.starts order by r.starts,interested desc`,
+              admin,
+              me.venue || null,
+            )
+          : [],
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
       rankings: ranking,
@@ -264,6 +286,50 @@ export async function operate(
     };
   }
   const parse = (shape) => z.object(shape).parse(d);
+  if (action === "interest.add" || action === "interest.remove") {
+    check(
+      player && identity && d.expectedIdentity === identity.id,
+      "Review your active sport before requesting a time.",
+    );
+    if (action === "interest.remove") {
+      check(
+        await one(
+          "delete from play_interest where id=$1 and identity_id=$2 returning id",
+          id.parse(d.id),
+          identity.id,
+        ),
+        "Request unavailable.",
+      );
+      return {};
+    }
+    const { venue, starts } = parse({ venue: id, starts: z.coerce.date() });
+    const dateIndex = (t) => Math.floor(+t / 86400000);
+    const local = new Date(+starts + 14400000);
+    check(
+      starts > Date.now() &&
+        dateIndex(local) < dateIndex(new Date(Date.now() + 14400000)) + 14 &&
+        !starts.getUTCSeconds() &&
+        !starts.getUTCMilliseconds(),
+      "Choose a future time in the next 14 days.",
+    );
+    check(
+      await one(
+        "select f.id from facilities f join facility_availability a on a.facility=f.id join venues v on v.id=f.venue join sports s on s.id=f.sport where f.venue=$1 and f.sport=$2 and f.active and s.active and v.active and a.opens<=$3 and a.closes>$3 limit 1",
+        venue,
+        identity.sport,
+        local.getUTCHours(),
+      ),
+      "Choose a time within this venue's operating hours for your sport.",
+    );
+    const request = await one(
+      "insert into play_interest(identity_id,venue,starts) values($1,$2,$3) on conflict do nothing returning id",
+      identity.id,
+      venue,
+      starts,
+    );
+    check(request, "You already requested that time at this venue.");
+    return request;
+  }
   if (action === "roster.visibility") {
     check(identity);
     await save(

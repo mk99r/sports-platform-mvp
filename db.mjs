@@ -562,6 +562,24 @@ if (local) {
       version,
     );
   });
+  await db.transaction(async (c) => {
+    const q = queries(c),
+      version = "019_play_interest";
+    if (
+      await q.one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/019_play_interest.sql", "utf8"),
+    );
+    await q.one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
   const { fillDemoSchedule } = await import("./friendlies.mjs");
   const refresh = () => transaction((q) => fillDemoSchedule(q));
   await refresh();

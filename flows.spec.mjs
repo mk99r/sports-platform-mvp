@@ -1134,3 +1134,90 @@ test("primary community and casual booking notice", async ({ page }) => {
     "Tennis",
   );
 });
+
+test("time requests stay with one sport and inform venue scheduling without booking", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const manager = await browser.newPage({ baseURL });
+  const api = async (p, action, data = {}, ok = true) => {
+    const res = await p.request.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), json.error).toBe(ok);
+    return json;
+  };
+  const sports = (await api(page, "state")).sports;
+  const sport = (name) => sports.find((s) => s.name === name).id;
+  await api(page, "register", {
+    name: "Request Test",
+    email: "request" + Date.now() + "@example.com",
+    password: "request12345",
+    sport: sport("Football"),
+  });
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto("/#Play");
+  await page.locator(".playInterest summary").click();
+  const starts =
+    new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) + "T10:15";
+  await page.getByLabel("Preferred start").fill(starts);
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(page.locator(".requestLine")).toContainText("10:15");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const before = await api(page, "state");
+  const r = before.interest[0],
+    expectedIdentity = before.me.identity.id;
+  expect(before.bookings).toHaveLength(0);
+  await api(page, "interest.add", { ...r, expectedIdentity }, false);
+  await api(
+    page,
+    "interest.add",
+    { ...r, expectedIdentity, starts: new Date(0) },
+    false,
+  );
+  await api(page, "identity.add", { sport: sport("Tennis") });
+  const switched = await api(page, "state");
+  expect(switched.interest).toHaveLength(0);
+  await api(
+    page,
+    "interest.remove",
+    { id: r.id, expectedIdentity: switched.me.identity.id },
+    false,
+  );
+  await api(page, "interest.add", { ...r, expectedIdentity }, false);
+  await api(manager, "login", {
+    email: "manager@playra.test",
+    password: "KickDemo!26",
+  });
+  const demand = (await api(manager, "state")).interest.find(
+    (x) => x.starts === r.starts,
+  );
+  expect(demand.interested).toBe(1);
+  expect(demand.identity_id).toBeUndefined();
+  await manager.goto("/");
+  await manager
+    .getByRole("button", { name: "Schedule", exact: true })
+    .first()
+    .click();
+  await manager.locator(".playInterest summary").click();
+  await manager.getByRole("button", { name: "Plan game" }).click();
+  await expect(manager.locator("[name=starts]")).toHaveValue(starts);
+  await expect(manager.locator("[name=status]")).toHaveValue("Draft");
+  await manager.locator("[name=format]").fill("Requested friendly");
+  await manager.locator("[name=status]").selectOption("Open");
+  await manager.getByRole("button", { name: "Save slot" }).click();
+  await expect(manager.getByText("Saved", { exact: true })).toBeVisible();
+  await api(page, "identity.switch", { identity: expectedIdentity });
+  await page.reload();
+  await page.locator(".playInterest summary").click();
+  await expect(page.locator(".requestLine")).toContainText("View game");
+  expect((await api(page, "state")).bookings).toHaveLength(0);
+  await page.getByRole("button", { name: "Withdraw", exact: true }).click();
+  await expect(page.locator(".requestLine")).toHaveCount(0);
+  expect((await api(manager, "state")).interest).toHaveLength(0);
+  await manager.close();
+});

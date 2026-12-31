@@ -1,3 +1,4 @@
+import { Demand } from "./Interest";
 import { Competitions } from "./Competitions";
 import { VenueChallenges } from "./Challenges";
 import { MatchDesk } from "./MatchDesk";
@@ -315,6 +316,7 @@ export function Operations({ db, sign, run, busy, toast }) {
   if (view === "Assignments" || view === "Matches")
     body = (
       <>
+        {!owner && <Demand db={db} />}
         {owner && (
           <>
             <div className="controls">
@@ -466,6 +468,7 @@ export function Operations({ db, sign, run, busy, toast }) {
       </section>
     ) : (
       <>
+        <Demand db={db} schedule={schedule} />
         <VenueChallenges db={db} run={run} go={go} />
         <div className="controls">
           {filter("date", "Date", null, "date")}

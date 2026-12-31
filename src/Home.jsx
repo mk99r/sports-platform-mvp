@@ -1,3 +1,4 @@
+import { Requests } from "./Interest";
 import React, { useRef, useState, useEffect } from "react";
 import {
   SlidersHorizontal,
@@ -337,7 +338,7 @@ function Strip({ game: g, open, booking, showVenue }) {
     </button>
   );
 }
-export function Home({ db, open, selection, setSelection }) {
+export function Home({ db, run, open, selection, setSelection }) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000);
@@ -479,6 +480,21 @@ export function Home({ db, open, selection, setSelection }) {
           {total} {total === 1 ? "match" : "matches"} · GST
         </small>
       </div>
+      {sport === db.me.identity.name ? (
+        <Requests
+          key={sport}
+          db={db}
+          run={run}
+          open={open}
+          venue={filters.venue}
+          selected={filters.date || selected}
+        />
+      ) : (
+        <small>
+          Browsing {sport} · Time requests are available in your active sport,{" "}
+          {db.me.identity.name}.
+        </small>
+      )}
       {days.map((t) => {
         const rows = groups.get(date(t));
         if (!total) return null;

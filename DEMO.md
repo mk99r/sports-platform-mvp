@@ -117,3 +117,9 @@ Rankings opens with My city using the profile city. Whole country covers the UAE
 ## Tournament area
 
 Tournaments shows seasons hosted in your profile city by default. Choose Whole country to include events across the UAE. Search and status filters apply within the selected area. The host city is set by the administrator when opening registration.
+
+## Preferred times
+
+In Play, select your active sport and expand Request a time. Choose a venue and start in Dubai time within the 14-day calendar. You can withdraw a request until its start. When the venue publishes a game for that exact sport and time, use View game to book separately.
+
+In Schedule, expand Preferred times. Counts group by venue, sport and exact start. Plan game opens a draft using an available 60-minute slot when possible. Review format, duration, capacity, price, officials and publication status before saving. Staff with publishing permission can see their venue's counts in Assignments.
