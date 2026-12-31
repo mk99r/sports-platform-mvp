@@ -47,12 +47,6 @@ function Summary({ me, photo, results, today, rankings }) {
   return (
     <>
       <div className="identityTop">
-        <div className="sideStat">
-          <Flame />
-          <span>Streak</span>
-          <b>{streak}</b>
-          <small>{streak === 1 ? "week" : "weeks"}</small>
-        </div>
         <div className="portraitRing">
           {photo || me.photo ? (
             <img alt={me.name} src={photo || me.photo} />
@@ -64,18 +58,22 @@ function Summary({ me, photo, results, today, rankings }) {
               .join("")
           )}
         </div>
-        <div className="sideStat">
-          <Award />
-          <span>XP</span>
-          <b>{points}</b>
-          <small>earned</small>
+        <div className="identityText">
+          <h1>{me.name}</h1>
+          <p className="playerLocation">
+            <MapPin />
+            {me.city}
+          </p>
+          <div className="identityFacts">
+            <span>
+              <Flame /> {streak}-week streak
+            </span>
+            <span>
+              <Award /> {points} XP
+            </span>
+          </div>
         </div>
       </div>
-      <h1>{me.name}</h1>
-      <p className="playerLocation">
-        <MapPin />
-        {me.city}
-      </p>
       {(me.instagram || me.tiktok) && (
         <div className="socialProfiles">
           {me.instagram && (

@@ -11,6 +11,7 @@ import "./style.css";
 
 import "./src/athletic.css";
 import "./src/visual.css";
+import "./src/layout.css";
 import { Welcome } from "./src/Hub";
 function SportChoice({ sports, value = "" }) {
   return (

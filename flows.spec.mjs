@@ -414,6 +414,12 @@ test("two weeks of real schedule data, sport, date and toolbar filters", async (
 
   const track = page.locator(".calendarTrack button");
   await expect(track.first()).toHaveAttribute("aria-pressed", "true");
+  const rowHeight = await page
+    .locator(".matchStrip")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(rowHeight).toBeGreaterThanOrEqual(44);
+  expect(rowHeight).toBeLessThanOrEqual(58);
   await expect(page.getByRole("button", { name: "14 days" })).toHaveCount(0);
   await expect(page.locator(".dayGroup")).toHaveCount(14);
   await track.nth(5).click();

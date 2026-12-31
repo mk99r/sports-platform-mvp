@@ -361,7 +361,8 @@ export function Home({ db, open, selection, setSelection }) {
     let frame = 0;
     function sync() {
       frame = 0;
-      const line = calendar.getBoundingClientRect().bottom + 12;
+      // Activate the new day as its heading reaches the sticky calendar.
+      const line = calendar.getBoundingClientRect().bottom + 24;
       let active = today;
       for (const group of root.querySelectorAll("[data-day]")) {
         if (group.getBoundingClientRect().top > line) break;

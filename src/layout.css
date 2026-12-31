@@ -1,0 +1,721 @@
+/* Shared density and typography for signed-in screens. */
+.athlete,
+.ops {
+  --row-space: 9px;
+  --control-height: 40px;
+  --control-radius: 6px;
+  --divider: 1px solid var(--line);
+  font-size: 14px;
+}
+.athlete {
+  --line: #1e3046;
+  --muted: #adbed2;
+  background: #050e1c;
+}
+.athlete header.mast {
+  height: 58px;
+  padding-inline: clamp(10px, 3vw, 32px);
+  border-bottom: var(--divider);
+}
+.athlete header.mast .logo {
+  font-size: 21px;
+  gap: 6px;
+}
+.athlete header.mast .portrait,
+.athlete .portrait img {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.athlete main {
+  padding: 14px clamp(14px, 3vw, 32px) calc(84px + env(safe-area-inset-bottom));
+  max-width: 1050px;
+}
+.athlete main > h1,
+.athlete main .matchHead h1,
+.ops main header h2 {
+  font:
+    710 clamp(21px, 2vw, 25px)/1.2 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.035em;
+  margin: 0 0 14px;
+}
+.athlete main :is(h2, h3),
+.ops main :is(h2, h3) {
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin: 14px 0 8px;
+  font-weight: 670;
+}
+.athlete main h3,
+.ops main h3 {
+  font-size: 15px;
+}
+.athlete main p,
+.ops main p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-block: 7px;
+}
+.athlete main :is(input:not([type="checkbox"], [type="radio"]), select),
+.ops main :is(input:not([type="checkbox"], [type="radio"]), select) {
+  min-height: var(--control-height);
+  padding: 7px 10px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+}
+.athlete
+  main
+  :is(
+    button.primary,
+    button.link,
+    .teamActions button,
+    .teamItem button,
+    .inboxTabs button,
+    .dock button
+  ),
+.ops main button {
+  border-radius: var(--control-radius);
+  padding: 8px 12px;
+  min-height: var(--control-height);
+  font-size: 13px;
+}
+.athlete main button.primary {
+  background: #26dce9;
+  font-weight: 680;
+}
+.athlete main :is(.controls, form),
+.ops main :is(.controls, form) {
+  gap: 10px;
+}
+.athlete
+  main
+  :is(
+    section,
+    .controls,
+    .line,
+    .game,
+    .venueCard,
+    .matchHead,
+    .competitionLink,
+    .seasonCard,
+    .seasonGame,
+    .playerBoard,
+    .rankMe,
+    .teamItem,
+    .playerCode,
+    .bioCard,
+    .recordStats,
+    .sportBreakdown,
+    .personalGame,
+    .noFixtures,
+    .clubRow
+  ) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: var(--row-space) 0;
+  min-width: 0;
+}
+.athlete
+  main
+  :is(
+    section,
+    .line,
+    .game,
+    .venueCard,
+    .competitionLink,
+    .seasonCard,
+    .seasonGame,
+    .teamItem,
+    .playerCode,
+    .recordStats,
+    .personalGame,
+    .clubRow,
+    .matchHead
+  ) {
+  border-bottom: var(--divider);
+}
+.athlete
+  main
+  :is(
+    .venueCard,
+    .competitionLink,
+    .game,
+    .personalGame,
+    .line,
+    .matchStrip
+  ):hover {
+  background: #0c1d30;
+  color: white;
+}
+.athlete main :is(.venueCard, .competitionLink, .game, .personalGame, .line) {
+  font-size: 14px;
+  min-height: 44px;
+}
+.athlete main .venueCard > svg:first-child {
+  width: 21px;
+  height: 21px;
+}
+.athlete main .venueCard small {
+  font-size: 12px;
+}
+.athlete main .matchHead[data-sport] {
+  background: none;
+  padding-block: 10px;
+  min-height: auto;
+}
+.athlete main .matchHead h1 {
+  margin: 6px 0;
+}
+.athlete main .inboxFeed {
+  gap: 4px;
+}
+.athlete main .inboxFeed .fresh {
+  border-left: 2px solid var(--lime);
+  padding-left: 10px;
+}
+.athlete main :is(.agreement, .receipt, .terms) {
+  border-left: 2px solid var(--lime);
+  padding-inline: 12px;
+}
+.athlete .toolSheet {
+  border-radius: 12px;
+  padding: 16px;
+}
+.athlete main :is(.boardSwitch, .rankTabs) {
+  background: none;
+  padding: 0;
+  gap: 0;
+  margin: 4px 0;
+  border-bottom: var(--divider);
+  border-radius: 0;
+}
+.athlete main :is(.rankTabs, .boardSwitch) button[aria-pressed] {
+  background: none;
+  color: var(--muted);
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  min-height: 42px;
+  padding: 8px 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.athlete main :is(.rankTabs, .boardSwitch) button[aria-pressed="true"] {
+  color: var(--lime);
+  box-shadow: inset 0 -2px var(--lime);
+}
+/* Schedule */
+.athlete main:has(> .matchFeed) {
+  padding-top: 0;
+}
+.athlete .quickTools {
+  height: 44px;
+  border-top: 0;
+}
+.athlete .matchFeed .sportStrip {
+  margin: 0;
+  gap: 0;
+  padding: 0;
+  border-bottom: var(--divider);
+}
+.athlete .matchFeed .sportStrip button {
+  background: none;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+  min-height: 46px;
+  gap: 4px;
+  padding: 7px 1px;
+  font-size: clamp(10px, 2.9vw, 13px);
+  color: var(--muted);
+  font-weight: 560;
+}
+.athlete .matchFeed .sportStrip button svg {
+  width: 20px;
+  height: 20px;
+}
+.athlete .matchFeed .sportStrip button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--lime);
+  color: var(--lime);
+}
+.athlete .matchFeed .sportStrip button::after {
+  display: none;
+}
+.athlete .matchFeed .calendarBar {
+  padding: 5px 0;
+  background: #050e1c;
+  box-shadow: none;
+}
+.athlete .calendarTrack {
+  gap: 3px;
+}
+.athlete .calendarTrack button {
+  border-radius: 5px;
+  background: none;
+  min-height: 44px;
+  font-size: 11px;
+  padding: 4px 2px;
+}
+.athlete .calendarTrack button[aria-pressed="true"] {
+  background: #00e4f3;
+}
+.athlete .calendarTrack button b {
+  font-size: 12px;
+}
+.athlete .feedTitle {
+  margin: 13px 0 3px;
+}
+.athlete .feedTitle h1 {
+  font-size: 17px;
+  font-weight: 680;
+}
+.athlete main .dayGroup h2 {
+  font-size: 12px;
+  font-weight: 570;
+  letter-spacing: 0.01em;
+  margin: 12px 0 8px;
+}
+.athlete .dayVenue {
+  font-size: 13px;
+  margin: 0 0 3px;
+  font-weight: 600;
+}
+.athlete .dayVenue svg {
+  width: 14px;
+  height: 14px;
+}
+.athlete main .matchStrip {
+  background: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 7px 1px;
+  min-height: 49px;
+  contain-intrinsic-block-size: auto 37px;
+  font-variant-numeric: tabular-nums;
+}
+.athlete .matchStrip + .matchStrip {
+  border-top: var(--divider);
+}
+.athlete .matchStrip span {
+  gap: 1px;
+}
+.athlete .matchStrip b {
+  font-size: 14px;
+  font-weight: 610;
+}
+.athlete .matchStrip .start b {
+  font-size: 15px;
+}
+.athlete .matchStrip .spotStatus {
+  font-size: 12px;
+  font-weight: 600;
+}
+.athlete .matchStrip small {
+  font-size: 12px;
+}
+/* Profile and performance */
+.athlete main .bioCard {
+  padding: 0;
+  text-align: left;
+}
+.personal .identityTop {
+  display: flex;
+  gap: 14px;
+  margin: 12px 0;
+}
+.personal .portraitRing {
+  margin: 0;
+  width: 62px;
+  flex: none;
+  border: 1px solid #345271;
+  box-shadow: none;
+  font-size: 20px;
+}
+.athlete main .identityTop h1 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+.athlete main .playerLocation {
+  justify-content: start;
+  margin: 4px 0;
+  gap: 4px;
+}
+.personal .identityFacts,
+.personal .identityFacts span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.personal .identityFacts {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.personal .identityTop svg {
+  width: 14px;
+  height: 14px;
+}
+.personal .personalGrid {
+  background: none;
+  border: 0;
+  border-block: var(--divider);
+  border-radius: 0;
+  margin: 10px 0;
+  gap: 8px 12px;
+  padding: 10px 0;
+}
+.personal .personalGrid > div {
+  background: none;
+  padding: 0;
+}
+.personal .personalGrid dt {
+  color: var(--muted);
+}
+.athlete .personal dd {
+  font-size: 14px;
+  margin: 2px 0 0;
+}
+.personal .tierTitle {
+  color: var(--lime);
+}
+.athlete main .tierProgress {
+  margin: 0;
+  border: 0;
+  padding: 2px 0;
+}
+.personal .tierProgress > strong {
+  font-size: 14px;
+}
+.personal .tierProgress > div {
+  grid-template-columns: minmax(105px, 1fr) minmax(38px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 9px 0;
+}
+.personal .tierProgress progress {
+  grid-row: 1;
+  grid-column: 2;
+  height: 5px;
+  margin: 0;
+}
+.personal .tierProgress b {
+  grid-column: 3;
+  min-width: 46px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.personal .xpTrack summary {
+  padding: 7px 0;
+  font-size: 13px;
+}
+.personal .editProfile summary {
+  border: 0;
+  border-block: var(--divider);
+  border-radius: 0;
+  justify-content: start;
+  margin: 6px 0;
+  padding: 10px 0;
+  color: var(--lime);
+}
+.athlete main .recordStats b,
+.athlete main .sportBreakdown div b {
+  font-size: 18px;
+}
+.personal .sportBreakdown > div {
+  margin: 6px 0;
+}
+.athlete .personal .teamTools {
+  margin-top: 6px;
+}
+.athlete .personal .teamTools summary {
+  padding: 10px 0;
+}
+.athlete .personal .teamTools .teamItem {
+  background: none;
+  border-radius: 0;
+  border: 0;
+  margin: 0;
+  padding: 9px 0;
+  border-top: var(--divider);
+  border-bottom: 0;
+}
+.athlete .personal .teamActions {
+  gap: 8px;
+  margin: 10px 0;
+}
+.athlete .personal .sportSwitcher {
+  margin: 0;
+  padding: 0 0 8px;
+}
+.athlete .personal .competitionLink {
+  justify-content: space-between;
+}
+.athlete main .analysisBox {
+  padding: 12px 0;
+}
+.athlete main .analysisBox h3 {
+  margin-top: 0;
+}
+.athlete main :is(.statTiles, .rankMetrics) > div {
+  background: none;
+  border-radius: 0;
+  padding: 6px 2px;
+  text-align: center;
+}
+.athlete main :is(.statTiles, .rankMetrics) > div + div {
+  border-left: var(--divider);
+}
+/* Leaderboards and events */
+.athlete .rankHub {
+  gap: 10px;
+  margin: 0 auto;
+}
+.athlete .rankPanel {
+  font-size: 13px;
+}
+.athlete .rankPanel h2,
+.athlete .playerBoard h2 {
+  margin: 2px 0 6px;
+  font-size: 16px;
+}
+.athlete .playerBoard .boardRow summary {
+  grid-template-columns: 20px 34px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 7px 0;
+}
+.athlete .boardRow .boardFace {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+.athlete .boardRow small {
+  margin: 1px 0;
+  font-size: 12px;
+}
+.athlete .boardRow strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.athlete .playerBoard .pointRules {
+  margin: 8px 0;
+}
+.athlete .playerFacts {
+  border-radius: 5px;
+  padding: 8px;
+}
+.athlete .rankPanel .rankMe {
+  border-left: 2px solid #24c8d5;
+  padding: 4px 10px;
+  margin: 10px 0;
+}
+.athlete .seasonHub .seasonCard {
+  padding: 0;
+}
+.athlete .seasonCard > summary {
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.athlete .seasonCard > summary small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.athlete .seasonHub .seasonGame {
+  padding: 10px 0;
+}
+.athlete main label.teamArea {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  text-transform: none;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.athlete main label.teamArea select {
+  margin: 0;
+  max-width: min(64%, 300px);
+  text-overflow: ellipsis;
+}
+.athlete main .rankFilters label,
+.athlete main .compareSelect label {
+  margin: 0;
+  text-transform: none;
+}
+.athlete main .rankHub .teamArea {
+  display: block;
+}
+.athlete main .rankHub label.teamArea {
+  display: flex;
+}
+.athlete main .playerBoard {
+  padding-top: 2px;
+}
+.athlete main .playerBoard .boardRow summary {
+  color: var(--text);
+}
+.athlete main .playerBoard .boardRow summary:hover {
+  color: var(--lime);
+}
+.athlete main .seasonHub .seasonRow {
+  background: none;
+  border: 0;
+  border-block: var(--divider);
+  border-radius: 0;
+  padding: 8px 0;
+  margin: 0;
+}
+.athlete main .terms:focus {
+  outline: none;
+  border-inline-start: 3px solid var(--lime);
+}
+.athlete main .personal {
+  row-gap: 12px;
+}
+.athlete main .personal .editProfile summary {
+  border-top: 0;
+  margin-top: 0;
+}
+.athlete main .teamTools .teamItem > details > summary {
+  border-top: 0;
+  padding: 8px 0;
+}
+.athlete main .seasonHub .controls label {
+  text-transform: none;
+}
+.athlete main .rankHub .rankPanel label {
+  margin-block: 3px;
+}
+.athlete main .seasonHub .controls {
+  padding: 5px 0;
+}
+.athlete main .rankHub .teamCompare .rankFilters {
+  margin: 8px 0;
+}
+.athlete main .rankHub .compareLine {
+  padding-block: 8px;
+}
+.athlete .teamArea {
+  gap: 4px;
+}
+.athlete .seasonHub,
+.athlete .rankHub,
+.athlete .inboxFeed {
+  max-width: none;
+}
+@media (max-width: 1023px) {
+  .athlete nav {
+    grid-template-columns: 1fr 1.34fr 0.9fr 1fr 1fr;
+    padding: 2px 0 max(4px, env(safe-area-inset-bottom));
+  }
+  .athlete nav button {
+    font-size: clamp(10px, 2.9vw, 12px);
+    gap: 4px;
+    padding: 5px 0;
+    min-height: 48px;
+  }
+  .athlete nav svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (min-width: 650px) {
+  .athlete .matchFeed .sportStrip button {
+    gap: 8px;
+  }
+  .athlete main .matchStrip {
+    padding-inline: 5px;
+  }
+  .athlete .matchStrip .spotStatus {
+    font-size: 13px;
+  }
+  .athlete .matchStrip .matchAttendance {
+    font-size: 13px;
+  }
+  .athlete .personalGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .athlete .rankHub .teamArea {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .athlete .rankHub .teamArea select {
+    max-width: 300px;
+  }
+}
+@media (min-width: 1024px) {
+  .athlete {
+    grid-template-columns: 184px minmax(0, 1fr);
+    grid-template-rows: 58px 1fr;
+  }
+  .athlete nav {
+    padding: 16px 10px;
+    gap: 3px;
+  }
+  .athlete nav button {
+    padding: 9px 14px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .athlete nav svg {
+    width: 18px;
+    height: 18px;
+  }
+  .athlete main {
+    margin: 0 auto;
+    padding-bottom: 48px;
+  }
+  .athlete .personal:not(.teamPage) .personalGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .athlete .personal:not(.teamPage) .bioCard {
+    border-right: var(--divider);
+    padding-right: 22px;
+  }
+}
+/* Staff tools use the same row spacing on light backgrounds. */
+.ops main header {
+  margin-bottom: 14px;
+}
+.ops main :is(section, .line, .controls, .card) {
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  padding: 12px;
+  margin-block: 6px;
+}
+.ops main .line {
+  padding: 10px 4px;
+  border: none;
+  border-radius: 0;
+  border-bottom: var(--divider);
+  background: transparent;
+  margin: 0;
+}
+.ops main .metrics section {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--line);
+  padding: 4px 12px;
+}
+.ops .metrics strong {
+  font-size: 21px;
+}
+.ops main .grid {
+  gap: 10px;
+}
+.ops main .controls {
+  background: none;
+  padding-inline: 0;
+  border: none;
+}
