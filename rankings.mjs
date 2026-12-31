@@ -1,3 +1,4 @@
+import { cityKey } from "./city.mjs";
 // Rebuild from the authoritative competition result and confirmed lineup on each read.
 // v1: the outcome belongs to the side. Individual credit additionally needs check-in.
 import { career, thresholds, levels } from "./progression.mjs";
@@ -284,25 +285,36 @@ export function projectRankings(rows, sport, identity, teams, now, home = "") {
     });
   }
   const history = verified.filter((r) => r.identity === identity);
-  const boards = [],
-    teamHistory = [];
+  function teamBoard(subset) {
+    // One club or doubles pair gets one result regardless of checked-in headcount.
+    const sides = [];
+    for (const groupRows of group(subset, (r) => r.game + r.side).values()) {
+      const r = groupRows[0];
+      if (!r.club && !r.partner) continue;
+      const teamKey = r.club || [r.applicant, r.partner].sort().join("/");
+      sides.push({ ...r, teamKey });
+    }
+    return board(sides, true, identity, clubs);
+  }
+  const boards = [];
+  const teamHistory = [policy.days, 30, 0].map((days) => ({
+    days,
+    teams: teamBoard(
+      verified.filter(
+        (r) =>
+          r.size > 1 && (!days || +new Date(r.starts) >= now - days * 86400000),
+      ),
+    ),
+  }));
   for (const size of sport.side_sizes) {
     const matches = verified.filter((r) => r.size === size);
     const bySeason = group(matches, (r) => r.season);
-    const make = (season, subset, teamOnly = false) => {
-      // One club or doubles pair gets one result regardless of checked-in headcount.
-      const sides = [];
-      for (const groupRows of group(subset, (r) => r.game + r.side).values()) {
-        const r = groupRows[0];
-        if (!r.club && !r.partner) continue;
-        const teamKey = r.club || [r.applicant, r.partner].sort().join("/");
-        sides.push({ ...r, teamKey });
-      }
+    const make = (season, subset) => {
       return {
         size,
         season,
-        players: teamOnly ? undefined : board(subset, false, identity, clubs),
-        teams: board(sides, true, identity, clubs),
+        players: board(subset, false, identity, clubs),
+        teams: teamBoard(subset),
       };
     };
     boards.push(
@@ -313,13 +325,6 @@ export function projectRankings(rows, sport, identity, teams, now, home = "") {
         ),
       ),
     );
-    if (size > 1)
-      for (const days of [30, 0]) {
-        const subset = days
-          ? matches.filter((r) => +new Date(r.starts) >= now - days * 86400000)
-          : matches;
-        teamHistory.push({ size, days, teams: make(null, subset, true).teams });
-      }
     for (const [season, list] of bySeason) boards.push(make(season, list));
   }
   return {
@@ -351,14 +356,6 @@ export function projectRankings(rows, sport, identity, teams, now, home = "") {
     pending,
     progress: progress(history, sport.records_goals),
   };
-}
-function cityKey(city) {
-  const key =
-    city
-      ?.trim()
-      .toLowerCase()
-      .replace(/[.\s-]+/g, "") || "";
-  return key === "rak" ? "rasalkhaimah" : key;
 }
 export async function rankings({ one, all }, identity, teams, city) {
   const sport = await one(

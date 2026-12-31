@@ -19,6 +19,12 @@ function Create({ db, run }) {
         <Field name="title" label="Event name" maxLength={60} />
         <Field name="name" label="Season name" maxLength={60} />
         <Field
+          name="city"
+          label="Host city"
+          value="Ras Al Khaimah"
+          maxLength={160}
+        />
+        <Field
           name="sport"
           items={options(sports)}
           current={sport}
@@ -268,8 +274,13 @@ export function Competitions({ db, run, open }) {
   const [period, setPeriod] = useState("");
   const [sport, setSport] = useState("");
   const [search, setSearch] = useState("");
+  const admin = db.me.role === "admin";
+  const [area, setArea] = useState(
+    !admin && db.me.city?.trim() ? "city" : "uae",
+  );
   const seasons = db.seasons.filter(
     (s) =>
+      (area === "uae" || s.local) &&
       (!period ||
         (period === "Archive"
           ? s.status === "Completed"
@@ -279,16 +290,26 @@ export function Competitions({ db, run, open }) {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  const admin = db.me.role === "admin";
   return (
     <div className="seasonHub">
       {admin ? (
         <Create db={db} run={run} />
       ) : (
-        <p>
-          {db.me.identity.name} · {db.seasons.length}{" "}
-          {db.seasons.length === 1 ? "season" : "seasons"}
-        </p>
+        <>
+          <label className="teamArea">
+            Tournament area
+            <select value={area} onChange={(e) => setArea(e.target.value)}>
+              {db.me.city?.trim() && (
+                <option value="city">My city · {db.me.city}</option>
+              )}
+              <option value="uae">Whole country · UAE</option>
+            </select>
+          </label>
+          <p>
+            {db.me.identity.name} · {seasons.length}{" "}
+            {seasons.length === 1 ? "season" : "seasons"}
+          </p>
+        </>
       )}
       {!db.seasons.length && <p>No seasons published yet.</p>}
       {!!db.seasons.length && (
@@ -345,8 +366,8 @@ export function Competitions({ db, run, open }) {
             <summary>
               {s.title} · {s.name}
               <small>
-                {s.sport_name} · {s.kind} · {s.side_size}v{s.side_size} ·{" "}
-                {s.status}
+                {s.city} · {s.sport_name} · {s.kind} · {s.side_size}v
+                {s.side_size} · {s.status}
               </small>
             </summary>
             <p>

@@ -177,3 +177,7 @@ Ranking comparisons are computed on read with the existing verification and disp
 ## UAE team locations
 
 Apply supabase/migrations/016_team_city.sql after 015 on hosted databases before the backend update. Local startup applies it automatically. Legacy clubs default to the original launch city, Ras Al Khaimah. New clubs start with the creator's profile city and captains can edit this independently. Rankings use current home cities for every period. The national scope includes the entire UAE-only deployment. Add explicit country fields before expanding outside the UAE.
+
+## Tournament area and combined team rankings
+
+Apply supabase/migrations/017_season_city.sql on hosted databases after 016. Local startup applies it automatically. Existing seasons default to Ras Al Khaimah. Include city.mjs with the backend. The season host city is independent of individual fixture venues. Team rolling and lifetime rankings aggregate verified outcomes across team sizes within a sport, once per team per game. Season standings and individual format rankings are unchanged.

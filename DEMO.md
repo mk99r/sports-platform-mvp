@@ -78,7 +78,7 @@ For club fixtures nominate players in the season fixture. Singles and doubles en
 
 ## Rankings and achievements
 
-Choose Rankings in the main navigation. Tap the header avatar to open Profile. The local demo offers ten fictional profiles for each sport. Expand a player to see their rating and statistics. Select Verified to see actual competitive records. The active identity determines the sport. Each format has a rolling 90-day board and separate season boards. Players, clubs and doubles pairs qualify after five verified matches in the chosen format and period. A short season can therefore have final standings without ranked players. Singles have no team board.
+Choose Rankings in the main navigation. Tap the header avatar to open Profile. The local demo offers ten fictional profiles for each sport. Expand a player to see their rating and statistics. Select Verified to see actual competitive records. The active identity determines the sport. Each format has a rolling 90-day board and separate season boards. Individual competition records qualify after five verified matches in the chosen format and period. A short season can therefore have final standings without ranked players. Singles have no team board.
 
 After a competition game ends, a different authorized official can open the match through Matches or Assignments and choose Verify for rankings. The scorer cannot verify the same score. The ranking review queue lists eligible fixtures. Profile XP and the season table still follow the existing published score workflow. Casual games, team friendlies, pending results and unchecked players do not earn competition credit.
 
@@ -96,7 +96,7 @@ Use Leaders to select statistics. Most improved compares the last three match ra
 
 Open Profile, choose a sport and expand Manage team or View roster. Set your availability for this team. Captains can open Squad details to assign a number (1–99), set a position or appoint one vice-captain. The vice-captain can edit numbers and positions. Clearing a position returns to the sport profile position. Availability helps with nominations and does not change any booking or confirmed lineup.
 
-In Rankings, scroll to Competition records, choose a team format and open Teams or Pairs. Select 30 days, 90 days, all time or a season. Compare two entries using the selectors above their form, win rates, points and scores. A team needs five verified games in the selected period and format for a public rank. Your own qualifying record is visible earlier.
+Open Teams and select Team rankings. Select 30 days, 90 days, all time or a season. Compare two entries using the selectors above their form, win rates, points and scores. A team needs five verified games in the selected period for a public rank. All team sizes within the sport count together. A season selection only includes games from that season. Your own qualifying record is visible earlier.
 
 ## Teams tab and UAE rankings
 
@@ -107,3 +107,7 @@ The hamburger menu includes Bookings & receipts for upcoming, waiting and past b
 ## Individual rankings
 
 Rankings opens with My city using the profile city. Whole country covers the UAE. The area applies to the points leaderboard, leaders, comparisons and individual competition records. Team and pair rankings are available only in Teams. The demo includes six fictional players in Ras Al Khaimah and four elsewhere in the UAE per sport. Verified rankings never include sample players.
+
+## Tournament area
+
+Tournaments shows seasons hosted in your profile city by default. Choose Whole country to include events across the UAE. Search and status filters apply within the selected area. The host city is set by the administrator when opening registration.

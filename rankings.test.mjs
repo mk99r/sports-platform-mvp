@@ -384,8 +384,7 @@ try {
     assert.ok(Number.isFinite(r.scored - r.conceded));
   }
   assert.equal(
-    data.teamHistory.find((b) => b.size === board.size && b.days === 0).teams
-      .ranked[0].played,
+    data.teamHistory.find((b) => b.days === 0).teams.ranked[0].played,
     6,
   );
   assert.equal(
@@ -546,6 +545,28 @@ try {
           final: n === 1,
         });
       }
+  const mixed = projectRankings(
+    pairs.map((r) => ({
+      ...r,
+      sport: "basketball",
+      club: r.side,
+      partner: null,
+      size: Number(r.game) > 2 ? 5 : 3,
+      season: Number(r.game) > 2 ? "winter" : "spring",
+    })),
+    { id: "basketball", name: "Basketball", side_sizes: [3, 5] },
+    "A1",
+    [{ id: "A" }],
+    now,
+  );
+  assert.ok(mixed.boards.every((b) => !b.teams.ranked.length));
+  for (const window of mixed.teamHistory) {
+    assert.deepEqual(
+      window.teams.ranked.map((r) => r.played),
+      [5, 5],
+    );
+    assert.equal(window.teams.ranked[0].games.length, 5);
+  }
   const doubles = projectRankings(
     pairs,
     { id: "badminton", side_sizes: [1, 2] },

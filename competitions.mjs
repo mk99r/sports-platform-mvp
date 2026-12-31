@@ -1,3 +1,4 @@
+import { cityKey } from "./city.mjs";
 import { z } from "zod";
 const id = z.uuid(),
   name = z.string().trim().min(2).max(60);
@@ -60,7 +61,7 @@ export function validateResult(g, score, d, check) {
   }
 }
 import { seasonNews } from "./notifications.mjs";
-const seasonsSQL = `select s.id,s.name,s.competition,s.first_day::text,s.last_day::text,s.rules,s.status,
+const seasonsSQL = `select s.id,s.name,s.city,s.competition,s.first_day::text,s.last_day::text,s.rules,s.status,
  c.sport,c.kind,c.side_size,c.name title,t.name sport_name from seasons s join competitions c on c.id=s.competition join sports t on t.id=c.sport`;
 const fixturesSQL = `select f.*,a.name home_name,b.name away_name,x.id proposal,x.starts,x.ends,x.venue,v.name venue_name,x.price,m.id game,
  case when exists(select 1 from result_appeals a where a.game=m.id and a.decision is null) then 'Under review' when f.away is null then 'Bye' when m.id is not null then m.status when x.status='Accepted' and x.starts<=now() then 'Expired' else coalesce(x.status,'Unscheduled') end status,
@@ -145,6 +146,7 @@ export async function competitionState(all, me, i) {
     ids,
   );
   for (const s of seasons) {
+    s.local = cityKey(me.city) === cityKey(s.city);
     s.entries = entries.filter(
       (e) => e.season === s.id && (admin || e.mine || e.status === "Approved"),
     );
@@ -246,6 +248,13 @@ export async function competitionAction(
     );
     const season = await save("seasons", {
       competition: comp.id,
+      city: z
+        .string()
+        .trim()
+        .min(1)
+        .max(160)
+        .default("Ras Al Khaimah")
+        .parse(d.city),
       name: name.parse(d.name),
       first_day,
       last_day,

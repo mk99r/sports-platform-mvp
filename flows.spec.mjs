@@ -769,8 +769,29 @@ test("season from registration to published league standings", async ({
   const season = (await api(page, "state")).seasons.find(
     (s) => s.title === "RAK Singles",
   ).id;
+  const localSeason = (await api(page, "state")).seasons.find(
+    (s) => s.id === season,
+  );
+  await api(page, "competition.create", {
+    title: "Dubai Singles",
+    name: "Winter",
+    city: "Dubai",
+    sport: localSeason.sport,
+    size: 1,
+    kind: "League",
+    first_day: localSeason.first_day,
+    last_day: day,
+  });
   await player.goto("/#Profile");
   await click(player, "Tournaments");
+  await expect(player.getByLabel("Tournament area")).toHaveValue("city");
+  const dubai = player
+    .locator(".seasonCard summary")
+    .filter({ hasText: "Dubai Singles" });
+  await expect(dubai).toHaveCount(0);
+  await player.getByLabel("Tournament area").selectOption("uae");
+  await expect(dubai).toBeVisible();
+  await player.getByLabel("Tournament area").selectOption("city");
   await title(player).click();
   await click(player, "Request entry");
   await expect(player.locator(".seasonRow")).toContainText("Pending");
@@ -963,9 +984,7 @@ test("season from registration to published league standings", async ({
   await click(player, "Share or save scorecard");
   await (await save).saveAs("test-results/scorecard.png");
   snapshot.rankings.players = [];
-  const pairs = snapshot.rankings.boards.find(
-    (b) => b.size === 2 && !b.season,
-  ).teams;
+  const pairs = snapshot.rankings.teamHistory.find((b) => b.days === 90).teams;
   pairs.ranked = ["Falcons", "Dunes", "Waves"].map((name, i) => ({
     name,
     rank: i + 1,
@@ -985,6 +1004,7 @@ test("season from registration to published league standings", async ({
   await player.goto("/#Teams");
   await player.reload();
   await click(player, "Team rankings");
+  await expect(player.getByLabel("Ranking format")).toHaveCount(0);
   await player.getByLabel("Ranking period").selectOption("0");
   await player.getByLabel("Ranking period").selectOption("30");
   await player.getByLabel("Ranking period").selectOption("");

@@ -151,35 +151,26 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
   const formats = boards
     .filter((b) => !b.season && (!teamsOnly || b.size > 1))
     .map((b) => b.size);
-  const [size, choose] = useState(() =>
-    teamsOnly
-      ? boards.find(
-          (b) => !b.season && b.size > 1 && b.teams.ranked.some((r) => r.local),
-        )?.size ||
-        boards.find((b) => !b.season && b.size > 1 && b.teams.ranked.length)
-          ?.size ||
-        formats[0]
-      : boards.find((b) => !b.season && b.players.ranked.some((r) => r.mine))
-          ?.size ||
-        boards.find((b) => !b.season && b.players.placements.length)?.size ||
-        formats.find((n) =>
-          seasons.some((s) => s.side_size === n && s.fixtures.length),
-        ) ||
-        formats[0],
+  const [size, choose] = useState(
+    () =>
+      boards.find((b) => !b.season && b.players.ranked.some((r) => r.mine))
+        ?.size ||
+      boards.find((b) => !b.season && b.players.placements.length)?.size ||
+      formats.find((n) =>
+        seasons.some((s) => s.side_size === n && s.fixtures.length),
+      ) ||
+      formats[0],
   );
   const [season, period] = useState("");
 
   const [area, setArea] = useState(me.city?.trim() ? "city" : "uae");
-  const selected = boards.find(
-    (b) => b.size === size && b.season === (season || null),
-  );
   const [windowDays, setDays] = useState(policy.days);
-  const full =
-    teamsOnly && !season && windowDays !== policy.days
-      ? rankings.teamHistory?.find(
-          (b) => b.size === size && b.days === windowDays,
-        )?.teams
-      : selected?.[teamsOnly ? "teams" : "players"];
+  const full = teamsOnly
+    ? season
+      ? boards.find((b) => b.season === season)?.teams
+      : rankings.teamHistory.find((b) => b.days === windowDays)?.teams
+    : boards.find((b) => b.size === size && b.season === (season || null))
+        ?.players;
   const subject =
     area === "city"
       ? {
@@ -196,16 +187,16 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
     ...(subject?.placements || []),
   ];
   const events = seasons.filter(
-    (s) => s.side_size === size && ["Active", "Completed"].includes(s.status),
+    (s) =>
+      (teamsOnly ? s.side_size > 1 : s.side_size === size) &&
+      ["Active", "Completed"].includes(s.status),
   );
   const rules = events.find((s) => !season || s.id === season)?.rules;
   const earned = progress.awards.filter((a) => a.proof);
   const teamLabel =
-    size === 1
-      ? ""
-      : rules?.racket || ["Tennis", "Badminton"].includes(me.identity.name)
-        ? "Pairs"
-        : "Teams";
+    rules?.racket || ["Tennis", "Badminton"].includes(me.identity.name)
+      ? "Pairs"
+      : "Teams";
   return (
     <div className="rankHub">
       <label className="teamArea">
@@ -221,25 +212,27 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           <h2>Competition records</h2>
         </>
       )}
-      <div className="rankFilters">
-        <label>
-          {me.identity.name}
-          <select
-            aria-label="Ranking format"
-            value={size}
-            onChange={(e) => {
-              choose(+e.target.value);
-              period("");
-            }}
-          >
-            {formats.map((n) => (
-              <option key={n} value={n}>
-                {n}v{n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
+      <div className={teamsOnly ? "teamArea" : "rankFilters"}>
+        {!teamsOnly && (
+          <label>
+            {me.identity.name}
+            <select
+              aria-label="Ranking format"
+              value={size}
+              onChange={(e) => {
+                choose(+e.target.value);
+                period("");
+              }}
+            >
+              {formats.map((n) => (
+                <option key={n} value={n}>
+                  {n}v{n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className={teamsOnly ? "teamArea" : undefined}>
           Period
           <select
             aria-label="Ranking period"
@@ -273,7 +266,9 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
       </div>
       <section className="rankPanel">
         <h2>
-          {teamsOnly ? teamLabel : "Players"} · {size}v{size}
+          {teamsOnly
+            ? me.identity.name + " · " + teamLabel
+            : "Players · " + size + "v" + size}
         </h2>
         {mine.map((r, k) => (
           <div className="rankMe" key={k}>
@@ -310,7 +305,8 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
               {!teamsOnly && <progress value={0} max={policy.minimum} />}
               <p>
                 {policy.minimum} independently verified competition games are
-                needed in this format and period.
+                needed{" "}
+                {teamsOnly ? "in this period" : "in this format and period"}.
               </p>
               <button className="link" onClick={() => go("Tournaments")}>
                 View tournaments <ChevronRight />
@@ -364,7 +360,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
                 (area === "city" ? me.city : "the UAE") +
                 ". A ranking requires " +
                 policy.minimum +
-                " verified games in this format and period."
+                " verified games in this period."
               : "No qualifying entries yet."}
           </p>
         )}
@@ -413,7 +409,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           <p>
             Only checked-in players count.{" "}
             {teamsOnly
-              ? "Each team result counts once."
+              ? "All team sizes count together. Each team result counts once."
               : "City rankings use your profile city."}
             Friendlies, no-shows and unverified scores are excluded. XP and
             season standings are separate.
