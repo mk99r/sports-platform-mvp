@@ -226,9 +226,7 @@ export function Detail({ db, g, go, back, run, busy }) {
               {result.disputed
                 ? "Under review · Ranking credit paused"
                 : result.ranking_verified_at
-                  ? g.fixture
-                    ? "Verified for rankings"
-                    : "Result verified"
+                  ? "Verified for rankings"
                   : "Awaiting independent verification"}
             </p>
           )}
@@ -251,7 +249,7 @@ export function Detail({ db, g, go, back, run, busy }) {
           )}
           {result && g.classification === "Competitive" && (
             <>
-              {g.fixture && <Report db={db} g={g} />}
+              <Report db={db} g={g} />
               <PlayerAppeal {...{ db, g, b, result, run }} />
             </>
           )}

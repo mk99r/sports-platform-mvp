@@ -533,6 +533,150 @@ try {
     1,
   );
   assert.equal(reduced.progress.awards[2].proof, undefined);
+  // Exercise both non-season paths through the actual scoring and review actions.
+  const seasonBefore = (await get()).boards.find((b) => b.season === season.id);
+  const teamCount = async () => {
+    const t = (await get()).teamHistory.find((w) => w.days === 0).teams;
+    return [...t.ranked, ...t.placements].find((t) => t.mine)?.played || 0;
+  };
+  const originalTeams = await teamCount();
+  for (const team of [false, true]) {
+    const before = await get();
+    const xp = (await readInbox()).me.progress.points;
+    const fixture = await transaction(async ({ one, save }) => {
+      const base = await one(
+        "select facility,sport_id from matches where id=$1",
+        games[0],
+      );
+      const starts = new Date(Date.now() - (team ? 9 : 8) * 3600000),
+        ends = new Date(+starts + 3600000);
+      const challenge = team
+        ? await save("challenges", {
+            sport: base.sport_id,
+            host: clubs[0].id,
+            guest: clubs[1].id,
+            host_name: "Team A",
+            guest_name: "Team B",
+            venue: manager.venue,
+            starts,
+            ends,
+            proposer: players[0].id,
+            responder: players[2].id,
+            status: "Scheduled",
+            side_size: 5,
+            classification: "Competitive",
+            price: 0,
+          })
+        : null;
+      const g = await save("matches", {
+        facility: base.facility,
+        kind: "Match",
+        classification: "Competitive",
+        format: "5v5",
+        status: "Confirmed",
+        starts,
+        ends,
+        deadline: starts,
+        minimum: 2,
+        capacity: 10,
+        challenge: challenge?.id || null,
+      });
+      await save("staff_assignments", { game: g.id, player: manager.id });
+      for (const [k, p] of players.entries()) {
+        const side = k < 2 ? "A" : "B";
+        const b = await save("bookings", {
+          game: g.id,
+          player: p.player,
+          identity_id: p.id,
+          participation: "identity",
+        });
+        await save("match_players", { booking: b.id, side, checked: k !== 3 });
+        if (team) {
+          const member = await one(
+            "select id from club_members where identity_id=$1 and club=$2",
+            p.id,
+            clubs[k >> 1].id,
+          );
+          await save("challenge_lineup", {
+            game: g.id,
+            identity_id: p.id,
+            member: member.id,
+            booking: b.id,
+            name: "Member " + k,
+            side,
+          });
+        }
+      }
+      return g.id;
+    });
+    await act(manager, "score", { game: fixture, a: 2, b: 1 });
+    const decision = { game: fixture, version: await version(fixture) };
+    assert.equal((await get()).progress.played, before.progress.played);
+    assert.equal((await readInbox()).me.progress.points, xp);
+    await assert.rejects(act(manager, "ranking.verify", decision));
+    await act(admin, "ranking.verify", decision);
+    const after = await get();
+    assert.equal(after.progress.played, before.progress.played + 1);
+    assert.equal((await readInbox()).me.progress.points, xp + 15);
+    assert.equal(
+      after.reports.find((r) => r.game === fixture).lineup.length,
+      3,
+    );
+    assert.equal(
+      after.reports.find((r) => r.game === fixture).competition,
+      team ? "Team challenge" : "Individual game",
+    );
+    assert.equal(await teamCount(), originalTeams + Number(team));
+    assert.deepEqual(
+      after.boards.find((b) => b.season === season.id),
+      seasonBefore,
+    );
+    assert.equal(
+      after.boards.filter((b) => !b.season && b.size === 5).length,
+      1,
+    );
+    await act(participant(0), "appeal.open", {
+      game: fixture,
+      version: await version(fixture),
+      reason: "Check standalone score",
+    });
+    assert.equal((await get()).progress.played, before.progress.played);
+    assert.equal(await teamCount(), originalTeams);
+    const dispute = await transaction((q) =>
+      q.one("select id from result_appeals where game=$1", fixture),
+    );
+    await act(admin, "appeal.uphold", {
+      game: fixture,
+      version: await version(fixture),
+      appeal: dispute.id,
+      reason: "Official confirmed the score",
+    });
+    assert.equal((await get()).progress.played, after.progress.played);
+    await act(admin, "ranking.withdraw", {
+      game: fixture,
+      version: await version(fixture),
+      reason: "Review attendance",
+    });
+    assert.equal((await get()).progress.played, before.progress.played);
+    assert.equal((await readInbox()).me.progress.points, xp);
+    if (!team) {
+      // Simulate a pre-policy friendly on this isolated test database.
+      await transaction(async (q) => {
+        await q.save("matches", { classification: "Friendly" }, fixture);
+        await q.all(
+          "update match_results set credit_policy=1,ranking_verified_at=now(),ranking_verified_by=$2 where game=$1",
+          fixture,
+          admin.id,
+        );
+      });
+      assert.equal((await readInbox()).me.progress.points, xp + 15);
+      assert.equal((await get()).progress.played, before.progress.played);
+      assert(!(await get()).reports.some((r) => r.game === fixture));
+    }
+  }
+  console.log(
+    "PASS verified individual games and team challenges, appeals and season isolation",
+  );
   const empty = projectRankings(
     [{ sport: "other", identity: players[0].id }],
     { id: "active", side_sizes: [1] },

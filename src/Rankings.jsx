@@ -191,11 +191,13 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
       (teamsOnly ? s.side_size > 1 : s.side_size === size) &&
       ["Active", "Completed"].includes(s.status),
   );
-  const rules = events.find((s) => !season || s.id === season)?.rules;
+  const rules = season
+    ? events.find((s) => s.id === season)?.rules
+    : rankings.rules;
   const earned = progress.awards.filter((a) => a.proof);
   const teamLabel =
     rules?.racket || ["Tennis", "Badminton"].includes(me.identity.name)
-      ? "Pairs"
+      ? "Teams & pairs"
       : "Teams";
   return (
     <div className="rankHub">
@@ -226,7 +228,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
             >
               {formats.map((n) => (
                 <option key={n} value={n}>
-                  {n}v{n}
+                  {n ? n + "v" + n : "Other formats"}
                 </option>
               ))}
             </select>
@@ -268,7 +270,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
         <h2>
           {teamsOnly
             ? me.identity.name + " · " + teamLabel
-            : "Players · " + size + "v" + size}
+            : "Players · " + (size ? size + "v" + size : "Other formats")}
         </h2>
         {mine.map((r, k) => (
           <div className="rankMe" key={k}>
@@ -304,7 +306,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
               </strong>
               {!teamsOnly && <progress value={0} max={policy.minimum} />}
               <p>
-                {policy.minimum} independently verified competition games are
+                {policy.minimum} independently verified competitive games are
                 needed{" "}
                 {teamsOnly ? "in this period" : "in this format and period"}.
               </p>
@@ -379,8 +381,8 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           <summary>How rankings work · v{policy.version}</summary>
           {teamsOnly && (
             <p>
-              {teamLabel === "Pairs"
-                ? "Pairs count in either partner’s profile city."
+              {teamLabel === "Teams & pairs"
+                ? "Pairs count in either partner’s profile city. Clubs use their home city."
                 : "Local rankings use the team home city set by its captain."}{" "}
               Change your city in Edit profile.
             </p>
@@ -391,7 +393,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
               : teamsOnly && windowDays !== policy.days
                 ? windowDays
                   ? "Last 30 days."
-                  : "All verified seasons."
+                  : "All verified competitive matches."
                 : "Played in the past " +
                   policy.days +
                   " days, starting " +

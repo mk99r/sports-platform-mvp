@@ -145,3 +145,9 @@ Open Schedule → Team reservation settings as a manager. Leave holds at zero to
 A direct invitation can hold a court immediately. A public search only holds a court when the host picks an opponent. Check the expiry in Challenges or Schedule. An expired hold releases the court and leaves the proposal pending a fresh availability check. No player is charged to hold a court.
 
 After venue approval, open Teams and expand Lineups. Nominees confirm a free place or complete the existing test checkout. Both squads must fill before staff can confirm the fixture. Competitive games require an eligible scoring official.
+
+## Phase 7 — From score to verified record
+
+For a competitive individual game or a team challenge, check players in on both sides as the assigned official. After the scheduled end, record the sport-specific statistics and publish the result. Open Profile to see the pending result in match history. A separate manager or admin can open Matches → Ranking reviews and verify the score. The scorer cannot approve their own submission.
+
+Open the verified game for its match report. Check Rankings for player evidence and Teams → Team rankings for eligible club results. A standalone game never changes league standings. In an appeal, review the status in the game details. Corrected scores require independent verification again.

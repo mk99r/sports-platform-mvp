@@ -168,8 +168,8 @@ function TierProgress({ rankings, football, sport }) {
       <details>
         <summary>How to progress</summary>
         <p>
-          Meet all three targets in verified tournaments or leagues in this
-          sport. Wins earn 5 performance points and draws earn 2.
+          Meet all three targets in verified competitive games in this sport.
+          Wins earn 5 performance points and draws earn 2.
           {football ? " Goals earn 3 and assists earn 2." : ""} Rating uses the
           win and draw average shown in Rankings. {rules(sport)}
         </p>
@@ -209,6 +209,13 @@ function Record({ stats, sport, career }) {
   return (
     <>
       <h2>{sport} stats</h2>
+      {stats.some((s) => !s.xp_eligible) && (
+        <small>
+          Recorded totals include {stats.filter((s) => !s.xp_eligible).length}{" "}
+          awaiting verification or review. They do not count toward XP or
+          rankings.
+        </small>
+      )}
       <div className="recordStats">
         {[
           [CalendarDays, "Played", stats.length],
@@ -238,10 +245,7 @@ function Record({ stats, sport, career }) {
               </div>
             ))}
           </div>
-          <small>
-            Recorded totals across your matches. Only verified tournament and
-            league games affect rating.
-          </small>
+          <small>Only verified competitive games affect your rating.</small>
         </div>
       )}
       {sport === "Football" && (
@@ -264,7 +268,7 @@ function Record({ stats, sport, career }) {
     </>
   );
 }
-function FixtureRow({ game: g, open, outcome, casual }) {
+function FixtureRow({ game: g, open, outcome, casual, credit }) {
   return (
     <button className="personalGame" onClick={() => open(g)}>
       <span>
@@ -278,6 +282,7 @@ function FixtureRow({ game: g, open, outcome, casual }) {
         <small>
           {casual ? "Casual · " : ""}
           {g.club} · {g.pitch}
+          {credit && " · " + credit}
         </small>
       </span>
       <span data-outcome={outcome}>
@@ -470,6 +475,15 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
                 key={s.game.id}
                 game={s.game}
                 outcome={s.outcome}
+                credit={
+                  s.credit_policy === 1
+                    ? "Historical"
+                    : s.xp_eligible
+                      ? "Verified"
+                      : db.results.find((r) => r.game === s.game.id)?.disputed
+                        ? "Under review"
+                        : "Unverified"
+                }
                 open={open}
               />
             ))

@@ -137,7 +137,8 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
             <h3>{g.fixture ? "Ranking review" : "Result review"}</h3>
             {!g.fixture && (
               <p>
-                Independent verification releases XP. No season ranking credit.
+                Independent verification counts toward XP and rankings. Season
+                standings stay separate.
               </p>
             )}
             {g.records_goals &&
@@ -148,11 +149,23 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                     {x.side} · {x.name} · {x.goals} goals · {x.assists} assists
                   </p>
                 ))}
+            <p>
+              Checked in ·{" "}
+              {["A", "B"]
+                .map(
+                  (side) =>
+                    side +
+                    " " +
+                    list.filter((x) => x.checked && x.side === side).length,
+                )
+                .join(" · ")}
+            </p>
             <AppealHistory items={items} />
             {result.disputed ? (
               <>
                 <p>
-                  Under review · Ranking credit and season advancement paused.
+                  Under review · Ranking credit paused
+                  {g.fixture ? " along with season advancement" : ""}.
                 </p>
                 {pending && (
                   <>
@@ -419,6 +432,16 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
             live && (
               <>
                 <h3>{correcting ? "Correct result" : "Final score"}</h3>
+                {!correcting && (
+                  <p>
+                    {["A", "B"].every((side) =>
+                      list.some((x) => x.checked && x.side === side),
+                    )
+                      ? "Check the score and player statistics before submitting for independent review."
+                      : "Check in at least one participant on each side before submitting."}{" "}
+                    Unchecked players receive no credit.
+                  </p>
+                )}
                 <Form
                   label={correcting ? "Save correction" : "Publish result"}
                   on={({ a, b, decider, explanation, reason, ...goals }) =>
@@ -459,7 +482,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
                   {g.rules && (
                     <p>
                       {g.rules.unit} ·{" "}
-                      {g.rules.ties && g.competition_kind === "League"
+                      {g.rules.ties && g.competition_kind !== "Tournament"
                         ? "Draws allowed"
                         : g.rules.decider}
                     </p>

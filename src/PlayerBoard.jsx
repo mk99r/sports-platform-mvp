@@ -64,7 +64,7 @@ export function PlayerBoard({ db, area }) {
                 " points"
               : !players.length && area === "city"
                 ? "No verified players in your city yet. Select Whole country to see the UAE leaderboard."
-                : "Play a verified competition match to join the board."}
+                : "Play a verified competitive match to join the board."}
         </p>
         <details className="pointRules">
           <summary>How points work</summary>

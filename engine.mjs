@@ -6,6 +6,7 @@ import {
   fixtureTerms,
 } from "./challenges.mjs";
 import {
+  policies,
   competitionState,
   competitionAction,
   validateResult,
@@ -171,6 +172,9 @@ export async function operate(
       );
     }
 
+    for (const game of games)
+      if (!game.fixture && game.classification === "Competitive")
+        game.rules = policies[game.sport];
     if (player)
       for (const g of games) {
         delete g.creator;
@@ -1094,11 +1098,7 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         game: g.id,
         topic: "Results",
         message:
-          (verify
-            ? g.fixture
-              ? "Verified for rankings"
-              : "Result verified"
-            : "Credit withdrawn") +
+          (verify ? "Verified for rankings" : "Credit withdrawn") +
           " · " +
           label,
       });

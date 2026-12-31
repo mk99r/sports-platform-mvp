@@ -894,6 +894,7 @@ test("season from registration to published league standings", async ({
   await player.goto("/#Profile");
   await player.reload();
   await expect(player.locator(".sportBreakdown")).toContainText("Unrated");
+  await expect(player.locator(".pastGames")).toContainText("Unverified");
   await expect(player.locator(".sportBreakdown div b")).toHaveText([
     "6",
     "3",

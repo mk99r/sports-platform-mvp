@@ -140,13 +140,13 @@ Apply 013_player_points.sql after 012 before deploying the server and client tog
 
 Football scoring records assists by booking alongside goals. Old records default to zero recorded assists. G/A is computed from goals plus assists. The server rejects per-player contributions or team assist totals above the team score. It cannot identify individual goal events from aggregate totals.
 
-The all-format player board uses verified competition results in the active sport. Rating is the rounded percentage of wins plus half draws, with one win and one loss added to stabilize small samples. Points equal rating plus 2 per game, 5 per win and 2 per draw. Football adds 3 per goal and 2 per assist. Equal scores share a position. Existing format and period tables remain under Competition records. These are provisional weights.
+The all-format player board uses verified competitive results in the active sport. Rating is the rounded percentage of wins plus half draws, with one win and one loss added to stabilize small samples. Points equal rating plus 2 per game, 5 per win and 2 per draw. Football adds 3 per goal and 2 per assist. Equal scores share a position. Existing format and period tables remain under Competition records. These are provisional weights.
 
 The local demo loads read-only fixtures from players.mjs and a generated portrait atlas in public/players.jpg. These 50 fictional profiles do not create logins, transactions or match history. Network database mode omits demo rankings.
 
 ## Automatic promotion policy v1
 
-A sporting identity earns the highest tier for which all three thresholds were reached together after any verified competition match. Read the thresholds in progression.mjs. Amateur requires 5 games, 10 performance points and a 45 rating. Semi-Pro requires 15, 35 and 50. Pro requires 30, 80 and 60. Superstar requires 50, 150 and 70.
+A sporting identity earns the highest tier for which all three thresholds were reached together after any verified competitive match. Read the thresholds in progression.mjs. Amateur requires 5 games, 10 performance points and a 45 rating. Semi-Pro requires 15, 35 and 50. Pro requires 30, 80 and 60. Superstar requires 50, 150 and 70.
 
 Only confirmed, checked-in participants with statistics in the verified lineup qualify. Count the full history across formats in this sport, in scheduled order. Use the existing leaderboard rating and performance weights. Performance points exclude the games and rating components of the total leaderboard score. Other sports currently record outcomes only. Football also counts individual goals and assists. Further losses may lower a rating without revoking a tier.
 
@@ -188,7 +188,7 @@ Back up the database first. Apply 018_match_policy.sql once after 017 in a trans
 
 The cutoff is result creation. Existing results keep policy 1 and their existing statistics, XP and ranking eligibility. Preserve those rows and their policy on correction. Do not rewrite historical friendly credit without a documented impact review and approval. Existing season fixtures are classified Competitive. Other existing games default to Friendly. Review upcoming games and assign eligible scoring officials to pending competitive fixtures before play.
 
-New results use policy 2. Friendly attendance never creates performance records. Competitive statistics follow submission for checked-in participants with a matching identity. XP and streak eligibility require independent verification and no unresolved appeal. Existing verified season criteria still govern competitive boards and tiers. Standalone games do not enter season standings.
+New results use policy 2. Friendly attendance never creates performance records. Competitive statistics follow submission for checked-in participants with a matching identity. XP and streak eligibility require independent verification and no unresolved appeal. Season standings remain separate. See the Phase 7 rules for standalone competitive results.
 
 Only published individual games appear in the public game feed. A Full game may accept waitlist entries before cutoff. Finished reflects scheduled end or completion and does not certify a result. Staff publication permission covers assigned individual drafts only. Team challenge delegation is per membership. Neither grant confers scoring rights.
 
@@ -211,3 +211,11 @@ Back up first. Apply supabase/migrations/022_team_reservations.sql after 021 on 
 Venue managers configure their venue in Schedule. Admins can configure any venue. The default hold duration is zero (disabled). A direct invitation starts a hold when sent. An open search starts one only at opponent selection. Accepting a direct invitation does not extend it. A hold expires at the earlier of the configured deadline and kickoff. Rejection, withdrawal, decline or scheduling ends it immediately. Availability reads use the active_team_holds view without a cleanup worker. A proposal can survive expiry but requires an available facility when approved. While held, schedule the specified facility. The scheduling transaction rechecks overlap and rolls back the entire conversion if validation fails.
 
 New invitations and open listings snapshot the venue checkout policy when created. Free requires a zero price and creates no payment or refund row. Per player retains the existing simulated checkout. These options apply to team challenges only. Holds use the policy at hold creation. Neither option enables live payment collection. Commercial terms and production billing remain open decisions.
+
+## Phase 7 — Verified match records across playing modes
+
+No schema migration. Back up before deploying the server and client. Startup recalculates tiers for identities in sports with verified results. This can add ranking and progression credit for previously verified policy 2 individual games and direct team challenges outside a season. Check those results before a hosted rollout. No legacy friendly is reclassified or added to a ranking. Policy 1 results retain prior statistics and XP treatment. Existing season eligibility and standings are unchanged.
+
+The assigned scoring official checks attendance on both sides and submits the score and player statistics. The profile shows recorded totals immediately and labels unverified history. A different authorized official who did not participate may verify after the scheduled end. Pending appeals suspend credit. Corrections clear verification and require a new review. Withdrawal removes ranking credit and policy 2 XP. Do not manually edit the stored tier.
+
+Standalone games use the same five sport scoring policies as competitions. Confirmed, checked-in identity bookings with submitted statistics count toward player reports, badges, rating, progression and rankings. Both sides must qualify. Team credit requires the scheduled challenge and matching original side and roster membership. Each eligible club counts once per game, even when multiple players checked in. Individual games cannot award credit to a player's current club. Season filters include only the corresponding season. Individual formats use explicit balanced labels such as 5v5 when present, otherwise half of even capacity. Odd capacity without a recognized label and uneven formats appear under Other formats.

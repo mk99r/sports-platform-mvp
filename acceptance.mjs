@@ -743,6 +743,7 @@ await s("check", { game: match, booking: aSeat.id, side: "B" }, true);
 await s("check", { game: match, booking: aSeat.id, side: "A" });
 await s("score", { game: match, a: 2, b: 1 }, true);
 await s("check", { game: match, booking: bSeat.id, side: "B" });
+await s("score", { game: match, a: 3, b: 0 }, true);
 await s("score", { game: match, a: 2, b: 1 });
 const finished = (await away("state")).challenges.find(
   (c) => c.id === challenge,
@@ -824,7 +825,10 @@ await m("ranking.verify", correction, true);
 await a("ranking.verify", correction, true);
 await home("ranking.verify", correction, true);
 assert.equal((await home("state")).rankings.progress.played, 0);
-assert.equal((await home("state")).rankings.pending.length, 1);
+assert.deepEqual(
+  (await home("state")).rankings.pending.map((r) => r.game).sort(),
+  [match, finalGame].sort(),
+);
 await m("correct", correction, true);
 await a("correct", correction);
 await a("correct", correction, true);

@@ -2,7 +2,7 @@ import { cityKey } from "./city.mjs";
 import { z } from "zod";
 const id = z.uuid(),
   name = z.string().trim().min(2).max(60);
-const policies = {
+export const policies = {
   Football: {
     unit: "Goals",
     win: 3,
@@ -36,7 +36,7 @@ const policies = {
   },
 };
 export function validateResult(g, score, d, check) {
-  const rules = g.rules;
+  const rules = g.rules ?? policies[g.sport];
   if (!rules) return;
   if (rules.racket)
     check(

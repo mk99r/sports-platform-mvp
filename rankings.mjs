@@ -1,3 +1,4 @@
+import { policies } from "./competitions.mjs";
 import { cityKey } from "./city.mjs";
 // Rebuild from the authoritative competition result and confirmed lineup on each read.
 // v1: the outcome belongs to the side. Individual credit additionally needs check-in.
@@ -34,6 +35,55 @@ and m.sport_id=$1 and m.status='Completed'
 and ((e.club is null and i.id in(e.applicant,e.partner)) or exists
 (select 1 from club_members cm where cm.id=l.member and cm.club=e.club and cm.identity_id=i.id))
 order by m.starts,m.id,l.side,i.id`;
+
+// Standalone matches have no season entry. A club must be evidenced by
+// the player's actual roster slot at kickoff, never a current membership.
+const standaloneSQL = `
+select m.id game,m.starts,m.ends,m.sport_id sport,m.format,
+ coalesce(c.side_size,case when m.capacity%2=0 then m.capacity/2 else 0 end) size,
+ null::uuid season,s.name season_name,
+ case when c.id is null then 'Individual game' else 'Team challenge' end competition,
+ r.ranking_verified_at verified,r.a,r.b,r.decider,r.explanation,i.share_roster,
+ mp.side,p.city player_city,i.id identity,i.player_tier,ps.assists,ps.details,p.name,
+ p.active and p.role='player' as active,ps.goals,t.city team_city,t.id club,
+ case when mp.side='A' then c.host_name else c.guest_name end entrant,t.name team,false as final
+from matches m
+join sports s on s.id=m.sport_id
+join match_results r on r.game=m.id and r.credit_policy=2
+join bookings b on b.game=m.id and b.status='Confirmed' and b.participation='identity'
+join sport_identities i on i.id=b.identity_id and i.sport=m.sport_id and i.player=b.player
+join profiles p on p.id=i.player
+join match_players mp on mp.booking=b.id and mp.checked and mp.side in ('A','B')
+join player_statistics ps on ps.game=m.id and ps.player=b.player
+left join challenges c on c.id=m.challenge
+left join challenge_lineup l on l.game=m.id and l.booking=b.id and l.side=mp.side and l.identity_id=i.id
+left join club_members cm on cm.id=l.member and cm.identity_id=i.id
+left join clubs t on t.id=cm.club and t.sport=m.sport_id and t.id=case mp.side when 'A' then c.host else c.guest end
+where m.sport_id=$1 and m.status='Completed' and m.classification='Competitive' and m.kind='Match'
+ and (m.challenge is null or (c.fixture is null and c.sport=m.sport_id and c.status='Scheduled' and t.id is not null))
+ and not exists(select 1 from result_appeals a where a.game=m.id and a.decision is null)`;
+
+async function rankingRows(all, sport) {
+  const season = await all(rowsSQL, sport.id);
+  const rules = policies[sport.name];
+  if (!rules) return season;
+  const extra = await all(standaloneSQL, sport.id);
+  if (!extra.length) return season;
+  for (const r of extra) {
+    if (r.club) continue;
+    const sides = r.format?.match(/^(\d{1,3})\s*v(?:s)?\s*(\d{1,3})$/i);
+    if (sides) r.size = sides[1] === sides[2] ? Number(sides[1]) : 0;
+  }
+  return season
+    .concat(extra.map((row) => ({ ...row, rules })))
+    .sort(
+      (a, b) =>
+        +a.starts - +b.starts ||
+        a.game.localeCompare(b.game) ||
+        a.side.localeCompare(b.side) ||
+        a.identity.localeCompare(b.identity),
+    );
+}
 
 function shortName(name) {
   const [first, ...rest] = name.trim().split(/\s+/);
@@ -138,13 +188,13 @@ function board(rows, teams, identity, clubs) {
 function progress(history, goals) {
   const earned = [];
   const milestones = [
-    ["Debut", "Complete a competition match", 1],
-    ["First win", "Win a competition match", 1],
-    ["Regular starter", "Play 5 competition matches", 5],
+    ["Debut", "Complete a competitive match", 1],
+    ["First win", "Win a competitive match", 1],
+    ["Regular starter", "Play 5 competitive matches", 5],
     ["Winning streak", "Win 3 in a row", 3],
-    ["Ten wins", "Win 10 competition matches", 10],
+    ["Ten wins", "Win 10 competitive matches", 10],
     ["Champion", "Win a completed tournament final", 1],
-    ...(goals ? [["On target", "Score a competition goal", 1]] : []),
+    ...(goals ? [["On target", "Score a competitive goal", 1]] : []),
   ];
   let played = 0,
     wins = 0,
@@ -222,7 +272,7 @@ export async function syncTiers({ all }, sportId, game = null) {
   // Serialize recalculations for this fixture's identities in consistent order.
   const identities = await all(
     `select i.id,i.player_tier,s.name,s.records_goals from sport_identities i join sports s on s.id=i.sport
- where i.sport=$1 and ($2::uuid is null or exists(select 1 from challenge_lineup l where l.game=$2 and l.identity_id=i.id))
+ where i.sport=$1 and ($2::uuid is null or exists(select 1 from bookings b where b.game=$2 and b.identity_id=i.id and b.participation='identity'))
  order by i.id for update of i`,
     sportId,
     game,
@@ -234,7 +284,7 @@ export async function syncTiers({ all }, sportId, game = null) {
     records_goals: identities[0].records_goals,
   };
   const { careers } = eligible(
-    await all(rowsSQL, sportId),
+    await rankingRows(all, sport),
     sport,
     null,
     Date.now(),
@@ -302,13 +352,20 @@ export function projectRankings(rows, sport, identity, teams, now, home = "") {
     teams: teamBoard(
       verified.filter(
         (r) =>
-          r.size > 1 && (!days || +new Date(r.starts) >= now - days * 86400000),
+          (r.club || r.partner) &&
+          (!days || +new Date(r.starts) >= now - days * 86400000),
       ),
     ),
   }));
-  for (const size of sport.side_sizes) {
+  for (const size of new Set([
+    ...sport.side_sizes,
+    ...verified.map((r) => r.size),
+  ])) {
     const matches = verified.filter((r) => r.size === size);
-    const bySeason = group(matches, (r) => r.season);
+    const bySeason = group(
+      matches.filter((r) => r.season),
+      (r) => r.season,
+    );
     const make = (season, subset) => {
       return {
         size,
@@ -331,6 +388,7 @@ export function projectRankings(rows, sport, identity, teams, now, home = "") {
     career:
       careers.get(identity) ?? career([], sport.records_goals, sport.name),
     thresholds,
+    rules: policies[sport.name],
     reports,
     badges: badges(histories.get(identity) || [], sport.name),
     players: leaderboard(people, sport.records_goals),
@@ -363,7 +421,7 @@ export async function rankings({ one, all }, identity, teams, city) {
     identity.sport,
   );
   const home = cityKey(city);
-  const rows = await all(rowsSQL, identity.sport);
+  const rows = await rankingRows(all, sport);
   return projectRankings(
     rows.map(({ pair_cities, player_city, ...row }) => ({
       ...row,

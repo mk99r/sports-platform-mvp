@@ -70,7 +70,12 @@ export function IntegrityReport({ db, games, open }) {
   const events = db.integrityLog.filter(
     (a) =>
       byId.has(a.game) &&
-      [a.action, a.actor, a.reason, byId.get(a.game).competition]
+      [
+        a.action,
+        a.actor,
+        a.reason,
+        byId.get(a.game).competition || byId.get(a.game).format,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -113,8 +118,8 @@ export function IntegrityReport({ db, games, open }) {
               <b>
                 {a.action} · {g.sport}
                 <small>
-                  {g.competition} · {day(a.created_at)} · {time(a.created_at)} ·{" "}
-                  {a.actor}
+                  {g.competition || g.format} · {day(a.created_at)} ·{" "}
+                  {time(a.created_at)} · {a.actor}
                 </small>
                 {a.reason && (
                   <small style={{ overflowWrap: "anywhere" }}>{a.reason}</small>
