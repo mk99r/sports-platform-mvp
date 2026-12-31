@@ -273,15 +273,36 @@ export function Lineup({ db, c, run, open }) {
   );
 }
 
-export function Challenges({ db, run, open }) {
+export function Challenges({ db, run, open, go }) {
   const captain = (club) =>
     db.me.teams.some(
       (t) => (t.role === "Captain" || t.can_challenge) && t.id === club,
     );
-  if (!db.me.teams.length) return null;
+  if (!db.me.teams.length)
+    return (
+      <section className="teamTools challenges">
+        <h2>{db.me.identity.name}</h2>
+        <p>
+          Join or create a {db.me.identity.name} team to play against other
+          teams. Captains and authorized teammates can send and accept
+          challenges.
+        </p>
+        <button className="primary" onClick={() => go("Teams")}>
+          Find or create a team
+        </button>
+      </section>
+    );
   return (
     <div className="teamTools challenges">
-      <h2>{db.me.identity.name} challenges</h2>
+      <h2>
+        {db.me.identity.name} · {db.me.teams.map((t) => t.name).join(", ")}
+      </h2>
+      {!db.me.teams.some((t) => captain(t.id)) && (
+        <p>
+          Your captain or an authorized teammate can arrange a match. Confirm
+          your place here when nominated.
+        </p>
+      )}
       <Proposal db={db} run={run} />
       {!db.challenges.some((c) => !c.fixture) && <p>No challenges yet.</p>}
       {db.challenges

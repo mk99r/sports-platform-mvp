@@ -10,7 +10,7 @@ import {
   ArrowLeftRight,
   Pencil,
   ChevronRight,
-  House,
+  CalendarCheck,
   Trophy,
   CalendarDays,
   ChartNoAxesColumn,
@@ -19,6 +19,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { TeamInbox } from "./TeamTools";
+import { Challenges } from "./Challenges";
 import { Home } from "./Home";
 import { Venues } from "./Hub";
 import { Logo } from "./ui";
@@ -35,20 +36,21 @@ const shortcuts = [
   ["Notifications", Bell, "Notifications"],
   ["Switch sport", ArrowLeftRight, "Profile", ".sportSwitcher"],
   ["Bookings & receipts", CalendarDays, "My matches"],
-  ["Challenges", Swords, "Profile", ".challenges"],
+  ["Venues", MapPin, "Venues"],
   ["Performance", Activity, "Profile", ".analysisBox"],
   ["Match history", History, "Profile", ".pastGames"],
   ["Edit profile", Pencil, "Profile", ".editProfile"],
 ];
 const tabs = {
-  Home: House,
-  Tournaments: Trophy,
+  Play: CalendarCheck,
   Teams: UsersRound,
-  Venues: MapPin,
+  Challenges: Swords,
+  Tournaments: Trophy,
   Rankings: ChartNoAxesColumn,
 };
 const screens = [
   ...Object.keys(tabs),
+  "Venues",
   "My matches",
   "Notifications",
   "Details",
@@ -57,12 +59,13 @@ const screens = [
 function route() {
   const [view, id] = location.hash
     .slice(1)
+    .replace(/^Home(?=\/|$)/, "Play")
     .replace(/^Competitions(?=\/|$)/, "Tournaments")
     .split("/");
   return {
     view: screens.includes(view?.replace("%20", " "))
       ? view.replace("%20", " ")
-      : "Home",
+      : "Play",
     id,
   };
 }
@@ -83,6 +86,9 @@ export function Player({
   );
   const [initialSetup] = useState(setup);
   const [selection, setSelection] = useState({});
+  useEffect(() => {
+    setSelection({});
+  }, [me.identity.id]);
 
   const drawer = useRef();
   const heading = useRef();
@@ -139,32 +145,37 @@ export function Player({
     heading.current?.focus({ preventScroll: true });
   }, [view, id]);
   useEffect(() => {
-    const timer = setInterval(refresh, 60000);
+    const timer = setInterval(
+      refresh,
+      view === "Play" || view === "Details" ? 10000 : 60000,
+    );
     window.addEventListener("focus", refresh);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [refresh]);
+  }, [refresh, view]);
   const unread = counts.reduce((sum, c) => sum + c.total, 0);
-  const pending =
-    db.challenges.filter(
-      (c) =>
-        (c.status === "Proposed" &&
-          me.teams.some(
-            (t) =>
-              (t.role === "Captain" || t.can_challenge) && t.id === c.guest,
-          )) ||
+  const challengeCount = db.challenges.filter(
+    (c) =>
+      !c.fixture &&
+      ((c.status === "Proposed" &&
+        me.teams.some(
+          (t) => (t.role === "Captain" || t.can_challenge) && t.id === c.guest,
+        )) ||
         (c.status === "Open" &&
           Date.parse(c.starts) > Date.now() &&
-          c.lineup.some((l) => l.self && !l.confirmed)),
-    ).length +
-    me.community.requests.filter(
-      (r) =>
-        r.status === "Pending" &&
-        ((r.mine && r.kind === "Invite") ||
-          (!r.mine && r.kind === "Application")),
-    ).length;
+          c.lineup.some((l) => l.self && !l.confirmed))),
+  ).length;
+  const teamCount = me.community.requests.filter(
+    (r) =>
+      r.status === "Pending" &&
+      ((r.mine && r.kind === "Invite") ||
+        (!r.mine && r.kind === "Application")),
+  ).length;
+  const routeParent =
+    Object.keys(tabs).find((tab) => history.state?.from === "#" + tab) ||
+    "Play";
   const open = (game) => go("Details", game.id);
   const props = { db, go, open, run, busy, upcoming };
   return (
@@ -246,7 +257,6 @@ export function Player({
             </small>
           </div>
           {shortcuts.map(([label, Icon, page, selector]) => {
-            if (label === "Challenges" && !me.teams.length) return null;
             const count = page === "Notifications" ? unread : 0;
             return (
               <button
@@ -279,7 +289,9 @@ export function Player({
           <button
             key={tab}
             aria-current={
-              (view === "Details" ? "Home" : view) === tab ? "page" : undefined
+              (view === "Details" ? routeParent : view) === tab
+                ? "page"
+                : undefined
             }
             onClick={() => {
               go(tab);
@@ -293,13 +305,29 @@ export function Player({
         ))}
       </nav>
       <main ref={heading} tabIndex={-1}>
-        {view === "Home" ? (
-          <Home {...props} selection={selection} setSelection={setSelection} />
+        {view === "Play" ? (
+          <Home
+            key={me.identity.id}
+            {...props}
+            selection={selection}
+            setSelection={setSelection}
+          />
         ) : (
           <>
             {view !== "Details" && view !== "Profile" && <h1>{view}</h1>}
-            {view === "Tournaments" && <Competitions {...props} />}
-            {view === "Rankings" && <Rankings {...props} refresh={refresh} />}
+            {view === "Challenges" && (
+              <div className="personal challengePage" key={me.identity.id}>
+                <div className="profileActivity">
+                  <Challenges {...props} />
+                </div>
+              </div>
+            )}
+            {view === "Tournaments" && (
+              <Competitions key={me.identity.id} {...props} />
+            )}
+            {view === "Rankings" && (
+              <Rankings key={me.identity.id} {...props} refresh={refresh} />
+            )}
             {view === "Teams" && (
               <Teams key={me.identity.id} {...props} refresh={refresh} />
             )}
@@ -311,7 +339,7 @@ export function Player({
                 {...props}
                 g={games.find((g) => g.id === id)}
                 back={() =>
-                  history.state?.from != null ? history.back() : go("Home")
+                  history.state?.from != null ? history.back() : go("Play")
                 }
               />
             )}
@@ -331,9 +359,14 @@ export function Player({
               <>
                 <Inbox db={db} run={run} go={go}>
                   <TeamInbox db={db} run={run} />
-                  {pending > 0 && (
+                  {teamCount > 0 && (
                     <button onClick={() => go("Teams")}>
-                      Manage {me.identity.name} teams & challenges
+                      Manage {me.identity.name} teams ({teamCount})
+                    </button>
+                  )}
+                  {challengeCount > 0 && (
+                    <button onClick={() => go("Challenges")}>
+                      Review {me.identity.name} challenges ({challengeCount})
                     </button>
                   )}
                   {upcoming

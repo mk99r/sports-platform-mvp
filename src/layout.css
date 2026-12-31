@@ -615,7 +615,7 @@
 }
 @media (max-width: 1023px) {
   .athlete nav {
-    grid-template-columns: 1fr 1.34fr 0.9fr 1fr 1fr;
+    grid-template-columns: 0.7fr 0.8fr 1.24fr 1.4fr 1fr;
     padding: 2px 0 max(4px, env(safe-area-inset-bottom));
   }
   .athlete nav button {

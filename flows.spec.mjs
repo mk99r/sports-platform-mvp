@@ -63,9 +63,12 @@ test("mobile player and venue operations", async ({ page }) => {
   await field("position", "Forward");
   await click("Save changes");
   await see("Profile saved");
-  await click("Home");
+  await click("Challenges");
+  await click("Find or create a team");
+  await expect(page.locator(".teamList")).toBeVisible();
+  await click("Play");
   await width();
-  await click("Home");
+  await click("Play");
   await width();
   await click("Football");
   await page.getByText("Football · Doubles").click();
@@ -79,7 +82,7 @@ test("mobile player and venue operations", async ({ page }) => {
   await click("Open menu");
   await click("Bookings & receipts");
   await see("Cancelled");
-  await click("Home");
+  await click("Play");
   await page.getByText("Football · Doubles").click();
   await click("Join match");
   await page.getByText("Confirm & pay", { exact: false }).click();
@@ -178,7 +181,7 @@ test("player accessibility and responsive layouts", async ({ page }) => {
     await expect(page.locator(".sportSwitcher")).toHaveAttribute("open", "");
     await page
       .getByRole("navigation", { name: "Player" })
-      .getByText("Home")
+      .getByText("Play")
       .click();
   }
   const { violations } = await new AxeBuilder({ page })
@@ -247,7 +250,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await page.goto("/");
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await click("player");
-  await click("Home");
+  await click("Play");
   await click("Football");
   await click("Filter matches");
   await page.getByText("More filters").click();
@@ -284,7 +287,7 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await scan("receipt");
   await page.reload();
   await expect(page.getByText(/Booking reference/)).toBeVisible();
-  await click("Home");
+  await click("Play");
   const booked = page.locator(".matchStrip").filter({ hasText: "Final spot" });
   await expect(booked.locator(".spotStatus")).toHaveText("Booked");
   await expect(booked.locator(".matchInfo")).toContainText("Full");
@@ -302,12 +305,15 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await page.clock.install({ time: new Date(day + "T15:59:30Z") });
   await click("Open profile");
   await expect(page.locator(".bookedGames")).toContainText("Final spot");
+  await page.clock.fastForward(31000);
+  await expect(page.locator(".bookedGames")).not.toContainText("Final spot");
+  await click("Find or create a team");
   await click("Create team");
   await page.getByLabel("Team name").fill("RAK United");
   await click("Create team now");
   await expect(page.locator(".clubRow")).toContainText("Captain");
-  await page.clock.fastForward(31000);
-  await expect(page.locator(".bookedGames")).not.toContainText("Final spot");
+  await click("Open profile");
+  await expect(page.locator(".teamList")).toContainText("RAK United");
   expect(errors).toEqual([]);
   await admin.dispose();
   await other.dispose();
@@ -330,7 +336,7 @@ test("narrow layouts across roles", async ({ page }) => {
   }
   await checkWidth();
   await click("player");
-  await click("Home");
+  await click("Play");
   await click("Filter matches");
   await checkWidth();
   await click("Close");
@@ -372,6 +378,7 @@ test("welcome, sports and navigation with photography disabled", async ({
   await click("player");
   await click("Basketball");
   await expect(page.locator(".matchStrip").first()).toContainText("Basketball");
+  await click("Open menu");
   await click("Venues");
   await page.locator(".venueCard").first().click();
   await expect(
@@ -379,7 +386,7 @@ test("welcome, sports and navigation with photography disabled", async ({
   ).toBeVisible();
   await click("Open profile");
   await page.screenshot({ path: "test-results/profile.png" });
-  await click("Home");
+  await click("Play");
   await page.addStyleTag({
     content: ".matchFeed * {background-image:none!important}",
   });
@@ -390,7 +397,7 @@ test("welcome, sports and navigation with photography disabled", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await click("Home");
+  await click("Play");
   await expect(page.locator(".matchStrip").first()).toBeVisible();
 });
 
@@ -439,6 +446,7 @@ test("two weeks of real schedule data, sport, date and toolbar filters", async (
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(track.first()).toHaveAttribute("aria-pressed", "true");
   await click("Filter matches");
+  await page.locator("[name=classification]").selectOption("Friendly");
   await page.locator("[name=period]").selectOption("morning");
   await click("Apply filters");
   await expect(page.locator(".matchStrip")).toHaveCount(0);
@@ -505,10 +513,10 @@ test("five sports and read-only player tier", async ({ page }) => {
     "G/A",
   ]);
   await expect(page.locator("nav button")).toHaveText([
-    "Home",
-    "Tournaments",
+    "Play",
     "Teams",
-    "Venues",
+    "Challenges",
+    "Tournaments",
     "Rankings",
   ]);
   await click("Rankings");
@@ -576,7 +584,7 @@ test("captain recruits and manages a player on mobile", async ({
       email: name.split(" ")[0] + Date.now() + "@example.com",
       password: "basketball123",
     });
-    await p.goto("/#Profile");
+    await p.goto("/#Teams");
   }
   await press(page, "Create team");
   await page.getByLabel("Team name").fill("RAK Hoops");
@@ -675,14 +683,15 @@ test("two captains and venue confirm a private team fixture", async ({
     email: "manager@playra.test",
     password: "KickDemo!26",
   });
-  await page.goto("/#Profile");
+  await page.goto("/#Home");
+  await click(page, "Challenges");
   await page.getByText("Challenge a team").click();
   const day = new Date(Date.now() + 18 * 86400000).toISOString().slice(0, 10);
   await page.locator(".challenges [name=starts]").fill(day + "T10:00");
   await page.locator(".challenges [name=price]").fill("20");
   await click(page, "Send challenge");
   await expect(page.locator(".challengePanel")).toContainText("Proposed");
-  await other.goto("/#Profile");
+  await other.goto("/#Challenges");
   await click(other, "Accept challenge");
   await expect(other.locator(".challengePanel")).toContainText(
     "Awaiting venue",
@@ -705,7 +714,7 @@ test("two captains and venue confirm a private team fixture", async ({
     await click(p, "Confirm & pay AED 20");
     await expect(p.getByText(/Booking reference/)).toBeVisible();
   }
-  await click(page, "Open profile");
+  await click(page, "Challenges");
   await expect(page.locator(".challengePanel")).toContainText("2/2 confirmed");
   await page
     .locator(".challengePanel")
@@ -1058,11 +1067,11 @@ test("primary community and casual booking notice", async ({ page }) => {
   await page.locator("[name=sport]").selectOption({ label: "Badminton" });
   await click("Create account");
   await expect(page.locator(".personalGrid")).toContainText("Badminton");
-  await click("Home");
+  await click("Play");
   await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
     "Badminton",
   );
-  await click("Home");
+  await click("Play");
   await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
     "Badminton",
   );
@@ -1092,11 +1101,20 @@ test("primary community and casual booking notice", async ({ page }) => {
     .filter({ hasText: "Badminton" })
     .click();
   await expect(toggle).toContainText("Badminton");
-  await click("Home");
+  await click("Play");
   await click("Tennis");
+  await click("Filter matches");
+  await page.locator("[name=classification]").selectOption("Friendly");
+  await click("Apply filters");
   await page.locator(".matchStrip").first().click();
   await click("Switch to Tennis");
   await expect(page.locator(".casualNotice")).toHaveCount(0);
+  await click("Play");
+  await click("Filter matches");
+  await expect(page.locator("[name=classification]")).toHaveValue("");
+  await click("Close");
+  await click("Challenges");
+  await expect(page.locator(".challenges")).toContainText("Tennis");
   await click("Notifications");
   await page.getByText("Tennis notification preferences").click();
   await page.getByLabel("Reminders", { exact: true }).uncheck();
@@ -1111,7 +1129,7 @@ test("primary community and casual booking notice", async ({ page }) => {
   await page.locator(".inboxTabs button").filter({ hasText: "Tennis" }).click();
   await page.getByText("Tennis notification preferences").click();
   await expect(page.getByLabel("Reminders", { exact: true })).not.toBeChecked();
-  await click("Home");
+  await click("Play");
   await expect(page.locator(".sportStrip [aria-pressed=true]")).toHaveText(
     "Tennis",
   );

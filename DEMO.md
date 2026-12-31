@@ -15,9 +15,15 @@ The local-only seed runs once on first launch. On the welcome screen select **Si
 
 Use fictional data. The example roster, schedules and payment entries are seeded for demonstration. No player performance statistics are seeded. The venue location is city-level. Confirm the actual address, operating hours and commercial terms before use.
 
+## Player navigation
+
+Play opens individual games for the active sport. Browsing a different sport leaves your active identity unchanged. Use Filter to choose friendly or competitive games. Play and game details refresh every ten seconds while visible. Bookings are checked against current availability on submission.
+
+Teams contains membership, recruitment, squad management and team rankings. Challenges contains direct invitations and non-tournament fixtures. Players without a team can go straight to Teams from Challenges. Tournaments and Rankings have separate tabs. Open the menu for venues, bookings and receipts, or tap the avatar for Profile. Switching identities clears the previous feed filters. Old #Home links still open Play.
+
 ## A five-minute presentation
 
-1. Enter as Player. Open Home, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Matches. Cancel to show the refund, then join again.
+1. Enter as Player. Open Play, select Football and choose a match. Review the price and cutoff, join and confirm the test payment. Open Bookings & receipts from the menu. Cancel to show the refund, then join again.
 2. Open Profile and sign out and enter as Manager. Open Matches and choose the same date and pitch. Confirm the match once the minimum is met. Check players into A or B. After the scheduled end, choose Finish friendly. Attendance is retained without a score or progression.
 3. Attach the sample replay. It is a silent title card made for testing playback. Sign in as the player again and find the completed match in My matches.
 4. In Manager → Schedule, choose a date, switch to Week and create a Private slot. Set the **total** hire price. Record manual payment on the slot. Cancel the slot and record the refund in Finance only after returning the funds. A Block reserves time without a payment.
@@ -34,7 +40,7 @@ Return to a navigation item to fetch fresh data after actions in another browser
 
 ## Friendly schedule
 
-Home opens on Today in Dubai time. Swipe the calendar or tap a date to jump to its divider. Scroll the list in either direction to update the selected date. All friendlies are open to every tier.
+Play opens on Today in Dubai time. Swipe the calendar or tap a date to jump to its divider. Scroll the list in either direction to update the selected date. All friendlies are open to every tier.
 
 The local Kick Sports demo fills the next two weeks once per Dubai date using free slots on the five seeded facilities. It aims for three upcoming sessions per sport per day. Past times, closures, reserved slots and previously cancelled times are skipped. Games disappear from the upcoming list as they start. Hosted databases receive no automatic fixtures.
 
@@ -46,7 +52,7 @@ Create a team, select Invite and share the code with another player. They can en
 
 ## Primary sport
 
-Register with Badminton and open Home. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
+Register with Badminton and open Play. Choose Tennis to browse a casual friendly. Review the casual notice, book a place and check the receipt and Profile. The booking is visible, and the active profile remains Badminton. After scoring, the result stays in Matches and adds no XP. A checked-in Badminton game with a published result counts toward the Badminton profile. The built-in player demo starts with Football.
 
 ## Switch sports
 
@@ -56,17 +62,17 @@ New friendlies never grant sporting credit. For competitive games, add or switch
 
 ## Teams, invitations and recruitment
 
-Open Profile in two separate browser profiles with players in the same sport. In the first account, create a team and open Manage team. Use Team settings & recruitment to publish an opening. From the second profile open Find a team and apply. Review the application under Manage team in the first profile. Approve to add a member, then check the roster in both profiles.
+Open Teams in two separate browser profiles with players in the same sport. In the first account, create a team and open Manage team. Use Team settings & recruitment to publish an opening. From the second profile open Find a team and apply. Review the application under Manage team in the first profile. Approve to add a member, then check the roster in both profiles.
 
-For an invitation, share the individual player code under the teams section or opt into discovery under Find a team. A captain can send an invitation under Manage team and Invite a player. Respond in Profile or Notifications. Join code remains a separate reusable way to join directly. Only share a join code with people who should have immediate access.
+For an invitation, share the individual player code under the teams section or opt into discovery under Find a team. A captain can send an invitation under Manage team and Invite a player. Respond in Teams or Notifications. Join code remains a separate reusable way to join directly. Only share a join code with people who should have immediate access.
 
 Team permissions follow the active sport. A captain must transfer control to another active member before leaving. Removing a member preserves their past matches.
 
 ## Team challenges
 
-Use two player accounts and a manager in separate browser profiles. For a short demo, create two Badminton teams and select 1v1. In Profile, choose Challenge a team, pick an opponent and propose a future Dubai time and AED per player. The opponent accepts in Profile. A venue manager opens Schedule, chooses a free matching court and schedules the fixture. A conflicting slot leaves the request pending venue approval.
+Use two player accounts and a manager in separate browser profiles. For a short demo, create two Badminton teams and select 1v1. In Challenges, choose Challenge a team, pick an opponent and propose a future Dubai time and AED per player. The opponent accepts in Challenges. A venue manager opens Schedule, chooses a free matching court and schedules the fixture. A conflicting slot leaves the request pending venue approval.
 
-Each captain nominates one player in Profile. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. For friendly challenges, finish without scoring. For competitive challenges, assign a scoring official when scheduling. That official publishes after the scheduled end and a different authorized official verifies. For larger formats repeat nominations and confirmations until both sides are full.
+Each captain nominates one player in Challenges. Each nominee chooses Review & confirm, reviews the price and completes test checkout. Both sides can follow confirmed counts. The manager confirms the full match and checks in players on their assigned sides. For friendly challenges, finish without scoring. For competitive challenges, assign a scoring official when scheduling. That official publishes after the scheduled end and a different authorized official verifies. For larger formats repeat nominations and confirmations until both sides are full.
 
 ## Tournaments and seasons
 
@@ -94,13 +100,13 @@ Use Leaders to select statistics. Most improved compares the last three match ra
 
 ## Team management and rankings
 
-Open Profile, choose a sport and expand Manage team or View roster. Set your availability for this team. Captains can open Squad details to assign a number (1–99), set a position or appoint one vice-captain. The vice-captain can edit numbers and positions. Clearing a position returns to the sport profile position. Availability helps with nominations and does not change any booking or confirmed lineup.
+Choose your sport in Profile, open Teams and expand Manage team or View roster. Set your availability for this team. Captains can open Squad details to assign a number (1–99), set a position or appoint one vice-captain. The vice-captain can edit numbers and positions. Clearing a position returns to the sport profile position. Availability helps with nominations and does not change any booking or confirmed lineup.
 
 Open Teams and select Team rankings. Select 30 days, 90 days, all time or a season. Compare two entries using the selectors above their form, win rates, points and scores. A team needs five verified games in the selected period for a public rank. All team sizes within the sport count together. A season selection only includes games from that season. Your own qualifying record is visible earlier.
 
 ## Teams tab and UAE rankings
 
-Use Teams in the player navigation to view memberships, manage challenges, recruit or join a team in your active sport. Team rankings starts with the profile city. Select Whole country to see the UAE table. RAK and Ras Al Khaimah match. For racket sports a pair qualifies locally in either partner's city. Local and national ranks use the same verified results and minimum games. Change your city in Edit profile. Captains can change a team's home city under Team settings & recruitment.
+Use Teams in the player navigation to view memberships, recruit or join a team in your active sport. Team rankings starts with the profile city. Select Whole country to see the UAE table. RAK and Ras Al Khaimah match. For racket sports a pair qualifies locally in either partner's city. Local and national ranks use the same verified results and minimum games. Change your city in Edit profile. Captains can change a team's home city under Team settings & recruitment.
 
 The hamburger menu includes Bookings & receipts for upcoming, waiting and past bookings. Existing My matches links and receipt links still work.
 

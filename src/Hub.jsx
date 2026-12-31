@@ -76,7 +76,7 @@ export function Welcome({ sports, settings, onStart, onSignIn }) {
   const slides = [
     ["Every game", "counts.", "Play. Compete. Connect."],
     ["Find your", "game.", "Choose your sport and join a match."],
-    ["Make it", "yours.", "Build your profile and track results."],
+    ["Team", "up.", "Join a team or challenge another squad."],
   ];
   const [title, accent, subtitle] = slides[index];
   return (
@@ -117,7 +117,7 @@ export function Venues({ db, go }) {
       <button
         key={v.id}
         className="venueCard"
-        onClick={() => go("Home", "", { venue: v.id })}
+        onClick={() => go("Play", "", { venue: v.id })}
       >
         <Shield />
         <span>
@@ -126,7 +126,7 @@ export function Venues({ db, go }) {
           <small>
             {
               db.games.filter(
-                (g) => !g.challenge && g.venue === v.id && canJoin(g),
+                (g) => g.published_individual && g.venue === v.id && canJoin(g),
               ).length
             }{" "}
             upcoming games

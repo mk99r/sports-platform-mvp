@@ -133,8 +133,8 @@ export function Inbox({ db, run, go, children }) {
           n.game && db.games.some((g) => g.id === n.game)
             ? "Details"
             : {
-                Teams: "Profile",
-                Challenges: "Profile",
+                Teams: "Teams",
+                Challenges: "Challenges",
                 Progress: "Rankings",
                 Competitions: "Tournaments",
                 Bookings: "My matches",
@@ -153,12 +153,7 @@ export function Inbox({ db, run, go, children }) {
                 <button
                   onClick={() => (n.read_at ? visit() : read([n.id], visit))}
                 >
-                  {target === "Details"
-                    ? "View match"
-                    : target === "Profile"
-                      ? "Teams & challenges"
-                      : target}{" "}
-                  →
+                  {target === "Details" ? "View match" : target} →
                 </button>
               )}
               {!n.read_at && (

@@ -15,8 +15,7 @@ import { date, day, time } from "./domain";
 import { Field, Form } from "./ui";
 import { Performance } from "./Analytics";
 import { RankingLink } from "./Rankings";
-import { Challenges } from "./Challenges";
-import { ProfileTeams } from "./ProfileTeams";
+
 import { SportSwitcher } from "./SportSwitcher";
 import "./profile.css";
 
@@ -444,14 +443,25 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
           ) : (
             <div className="noFixtures">
               <span>No upcoming bookings</span>
-              <button className="link" onClick={() => go("Home")}>
+              <button className="link" onClick={() => go("Play")}>
                 Find a game <ChevronRight />
               </button>
             </div>
           )}
         </div>
-        <Challenges db={db} run={run} open={open} />
-        <ProfileTeams db={db} run={run} />
+
+        <section className="teamList">
+          <h2>{me.identity.name} teams</h2>
+          {me.teams.map((team) => (
+            <p key={team.id}>
+              {team.name} · {team.role}
+            </p>
+          ))}
+          <button className="link" onClick={() => go("Teams")}>
+            {me.teams.length ? "Manage my teams" : "Find or create a team"}{" "}
+            <ChevronRight />
+          </button>
+        </section>
         <div className="pastGames">
           <h2>{me.identity.name} match history</h2>
           {results.length ? (

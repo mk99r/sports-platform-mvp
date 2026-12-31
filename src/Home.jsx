@@ -146,6 +146,13 @@ function Toolbar({ db, filters, update }) {
             />
             <Field
               optional
+              name="classification"
+              label="Match type"
+              value={filters.classification}
+              items={[["", "All match types"], "Friendly", "Competitive"]}
+            />
+            <Field
+              optional
               name="places"
               label="Availability"
               value={filters.places}
@@ -406,6 +413,7 @@ export function Home({ db, open, selection, setSelection }) {
       (filters.from && time(start) < filters.from) ||
       (filters.until && time(start) > filters.until) ||
       (filters.location && filters.location !== g.location) ||
+      (filters.classification && filters.classification !== g.classification) ||
       (filters.format && filters.format !== g.format) ||
       !g.available
     )
@@ -445,7 +453,15 @@ export function Home({ db, open, selection, setSelection }) {
           <button
             key={s.id}
             aria-pressed={sport === s.name}
-            onClick={() => set({ sport: s.name })}
+            onClick={() =>
+              set({
+                sport: s.name,
+                filters: {
+                  ...filters,
+                  format: sport === s.name ? filters.format : "",
+                },
+              })
+            }
           >
             <SportIcon name={s.name} />
             {s.name}

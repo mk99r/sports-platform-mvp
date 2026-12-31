@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ProfileTeams } from "./ProfileTeams";
-import { Challenges } from "./Challenges";
+
 import { Rankings } from "./Rankings";
 
 export function Teams(props) {
@@ -22,7 +22,11 @@ export function Teams(props) {
         <div className="personal teamPage">
           <div className="profileActivity">
             <ProfileTeams {...props} />
-            <Challenges {...props} />
+            {me.teams.length > 0 && (
+              <button className="link" onClick={() => props.go("Challenges")}>
+                View {me.identity.name} challenges & fixtures
+              </button>
+            )}
           </div>
         </div>
       )}

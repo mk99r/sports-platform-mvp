@@ -55,3 +55,15 @@
   max-width: 100%;
   min-width: 0;
 }
+
+.athlete .personal.challengePage {
+  grid-template-columns: minmax(0, 1fr);
+}
+.athlete .challengePage .challengePanel {
+  border: 0;
+  border-top: 1px solid #294360;
+  border-radius: 0;
+  background: none;
+  margin: 0;
+  padding: 14px 0;
+}
