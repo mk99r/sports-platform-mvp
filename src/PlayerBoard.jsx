@@ -20,10 +20,15 @@ function Avatar({ player: p }) {
     />
   );
 }
-export function PlayerBoard({ db }) {
-  const { players, demo } = db.rankings;
+export function PlayerBoard({ db, area }) {
+  const scoped = (rows) =>
+    area === "city"
+      ? rows.filter((p) => p.local).map((p) => ({ ...p, rank: p.cityRank }))
+      : rows;
+  const players = scoped(db.rankings.players),
+    demo = scoped(db.rankings.demo);
   const [preview, show] = useState(null);
-  const sample = demo.length > 0 && (preview ?? !players.length);
+  const sample = demo.length > 0 && (preview ?? !db.rankings.players.length);
   const list = sample ? demo : players;
   const sport = db.me.identity.name;
   const football = sport === "Football";
@@ -57,7 +62,9 @@ export function PlayerBoard({ db }) {
                 " · " +
                 mine.points +
                 " points"
-              : "Play a verified competition match to join the board."}
+              : !players.length && area === "city"
+                ? "No verified players in your city yet. Select Whole country to see the UAE leaderboard."
+                : "Play a verified competition match to join the board."}
         </p>
         <details className="pointRules">
           <summary>How points work</summary>
@@ -115,7 +122,7 @@ export function PlayerBoard({ db }) {
           </details>
         ))}
       </div>
-      <AnalysisTools key={String(sample)} {...{ db, list, sample }} />
+      <AnalysisTools key={area + String(sample)} {...{ db, list, sample }} />
     </>
   );
 }

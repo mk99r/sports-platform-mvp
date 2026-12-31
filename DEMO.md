@@ -103,3 +103,7 @@ In Rankings, scroll to Competition records, choose a team format and open Teams 
 Use Teams in the player navigation to view memberships, manage challenges, recruit or join a team in your active sport. Team rankings starts with the profile city. Select Whole country to see the UAE table. RAK and Ras Al Khaimah match. For racket sports a pair qualifies locally in either partner's city. Local and national ranks use the same verified results and minimum games. Change your city in Edit profile. Captains can change a team's home city under Team settings & recruitment.
 
 The hamburger menu includes Bookings & receipts for upcoming, waiting and past bookings. Existing My matches links and receipt links still work.
+
+## Individual rankings
+
+Rankings opens with My city using the profile city. Whole country covers the UAE. The area applies to the points leaderboard, leaders, comparisons and individual competition records. Team and pair rankings are available only in Teams. The demo includes six fictional players in Ras Al Khaimah and four elsewhere in the UAE per sport. Verified rankings never include sample players.

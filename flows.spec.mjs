@@ -506,6 +506,11 @@ test("five sports and read-only player tier", async ({ page }) => {
     "Rankings",
   ]);
   await click("Rankings");
+  await expect(page.getByLabel("Ranking area")).toHaveValue("city");
+  await expect(page.locator(".boardRow")).toHaveCount(6);
+  await expect(page.locator(".boardRow summary b").first()).toHaveText("1");
+  await expect(page.locator(".rankTabs")).toHaveCount(0);
+  await page.getByLabel("Ranking area").selectOption("uae");
   await expect(page.locator(".boardRow")).toHaveCount(10);
   await page.locator(".boardRow summary").first().click();
   await expect(page.locator(".playerFacts").first()).toContainText("G/A");
@@ -852,12 +857,13 @@ test("season from registration to published league standings", async ({
   await expect(player.locator(".rankAward.earned")).toHaveCount(0);
   await player.getByLabel("Ranking period").selectOption(season);
   await expect(player.getByText("Your qualification · 0 / 5")).toBeVisible();
+  await player.getByLabel("Ranking area").selectOption("uae");
   await expect(player.locator(".boardRow")).toHaveCount(10);
   await player.getByLabel("Ranking format").selectOption("2");
-  await click(player, "Pairs");
-  await player.getByLabel("Ranking period").selectOption("0");
-  await player.getByLabel("Ranking period").selectOption("30");
-  await expect(player.locator(".rankPanel").first()).toContainText("Pairs");
+  await expect(
+    player.getByRole("button", { name: "Pairs", exact: true }),
+  ).toHaveCount(0);
+  await expect(player.locator(".rankPanel").first()).toContainText("Players");
   await player.getByLabel("Ranking format").selectOption("1");
   expect(
     await player.evaluate(
@@ -976,10 +982,13 @@ test("season from registration to published league standings", async ({
     cityRank: i || undefined,
     form: Array.from("WWWWW".slice(i) + "L".repeat(i)),
   }));
-  await player.goto("/#Rankings");
+  await player.goto("/#Teams");
   await player.reload();
-  await player.getByLabel("Ranking format").selectOption("2");
-  await click(player, "Pairs");
+  await click(player, "Team rankings");
+  await player.getByLabel("Ranking period").selectOption("0");
+  await player.getByLabel("Ranking period").selectOption("30");
+  await player.getByLabel("Ranking period").selectOption("");
+  await player.getByLabel("Ranking area").selectOption("uae");
   const comparison = player.locator(".teamCompare");
   await comparison.getByLabel("Compare with").selectOption("2");
   await expect(comparison).toContainText("60%");
@@ -990,8 +999,7 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await comparison.screenshot({ path: "test-results/team-comparison.png" });
-  await click(player, "Teams");
-  await click(player, "Team rankings");
+  await player.getByLabel("Ranking area").selectOption("city");
   const table = player.locator(".rankPanel tbody tr");
   await expect(table).toHaveCount(2);
   await expect(table.first()).toContainText("Dunes");

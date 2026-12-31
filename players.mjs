@@ -121,5 +121,10 @@ export function leaderboard(rows, football) {
       (p.rank =
         i && sorted[i - 1].points === p.points ? sorted[i - 1].rank : i + 1),
   );
+  const local = sorted.filter((p) => p.local);
+  local.forEach((p, i) => {
+    p.cityRank =
+      i && local[i - 1].points === p.points ? local[i - 1].cityRank : i + 1;
+  });
   return sorted;
 }

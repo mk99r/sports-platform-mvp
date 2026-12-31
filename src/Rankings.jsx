@@ -168,20 +168,20 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
         formats[0],
   );
   const [season, period] = useState("");
-  const [team, mode] = useState(teamsOnly);
+
   const [area, setArea] = useState(me.city?.trim() ? "city" : "uae");
   const selected = boards.find(
     (b) => b.size === size && b.season === (season || null),
   );
   const [windowDays, setDays] = useState(policy.days);
   const full =
-    team && !season && windowDays !== policy.days
+    teamsOnly && !season && windowDays !== policy.days
       ? rankings.teamHistory?.find(
           (b) => b.size === size && b.days === windowDays,
         )?.teams
-      : selected?.[team ? "teams" : "players"];
+      : selected?.[teamsOnly ? "teams" : "players"];
   const subject =
-    teamsOnly && area === "city"
+    area === "city"
       ? {
           ranked: full?.ranked
             .filter((r) => r.local)
@@ -208,19 +208,16 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
         : "Teams";
   return (
     <div className="rankHub">
-      {teamsOnly ? (
-        <label className="teamArea">
-          Ranking area
-          <select value={area} onChange={(e) => setArea(e.target.value)}>
-            {me.city?.trim() && (
-              <option value="city">My city · {me.city}</option>
-            )}
-            <option value="uae">Whole country · UAE</option>
-          </select>
-        </label>
-      ) : (
+      <label className="teamArea">
+        Ranking area
+        <select value={area} onChange={(e) => setArea(e.target.value)}>
+          {me.city?.trim() && <option value="city">My city · {me.city}</option>}
+          <option value="uae">Whole country · UAE</option>
+        </select>
+      </label>
+      {!teamsOnly && (
         <>
-          <PlayerBoard db={db} />
+          <PlayerBoard db={db} area={area} />
           <h2>Competition records</h2>
         </>
       )}
@@ -233,7 +230,6 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
             onChange={(e) => {
               choose(+e.target.value);
               period("");
-              mode(teamsOnly);
             }}
           >
             {formats.map((n) => (
@@ -249,17 +245,19 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
             aria-label="Ranking period"
             value={
               season ||
-              (team && windowDays !== policy.days ? String(windowDays) : "")
+              (teamsOnly && windowDays !== policy.days
+                ? String(windowDays)
+                : "")
             }
             onChange={(e) => {
               const v = e.target.value;
-              const span = team && ["0", "30"].includes(v);
+              const span = teamsOnly && ["0", "30"].includes(v);
               setDays(span ? Number(v) : policy.days);
               period(span ? "" : v);
             }}
           >
             <option value="">Last {policy.days} days</option>
-            {team && (
+            {teamsOnly && (
               <>
                 <option value="30">Last 30 days</option>
                 <option value="0">All time</option>
@@ -273,27 +271,14 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           </select>
         </label>
       </div>
-      {!teamsOnly && teamLabel && (
-        <div className="rankTabs">
-          {["Players", teamLabel].map((t, k) => (
-            <button
-              key={t}
-              aria-pressed={team === !!k}
-              onClick={() => mode(!!k)}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      )}
       <section className="rankPanel">
         <h2>
-          {team ? teamLabel : "Players"} · {size}v{size}
+          {teamsOnly ? teamLabel : "Players"} · {size}v{size}
         </h2>
         {mine.map((r, k) => (
           <div className="rankMe" key={k}>
             <strong>
-              {team ? r.name : "Your ranking"} ·{" "}
+              {teamsOnly ? r.name : "Your ranking"} ·{" "}
               {r.rank ? "#" + r.rank : "Qualifying"}
             </strong>
             <p>
@@ -318,13 +303,11 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           (!teamsOnly || (!ranked.length && me.teams.length > 0)) && (
             <div className="rankMe">
               <strong>
-                {team
-                  ? teamsOnly
-                    ? "No results for your team in this selection"
-                    : "No team results yet"
+                {teamsOnly
+                  ? "No results for your team in this selection"
                   : "Your qualification · 0 / " + policy.minimum}
               </strong>
-              {!team && <progress value={0} max={policy.minimum} />}
+              {!teamsOnly && <progress value={0} max={policy.minimum} />}
               <p>
                 {policy.minimum} independently verified competition games are
                 needed in this format and period.
@@ -341,7 +324,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
               <tr>
                 {[
                   "#",
-                  team ? "Entry" : "Player",
+                  teamsOnly ? "Entry" : "Player",
                   "P",
                   "W",
                   "D",
@@ -385,7 +368,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
               : "No qualifying entries yet."}
           </p>
         )}
-        {team && entries.length > 0 && (
+        {teamsOnly && entries.length > 0 && (
           <TeamComparison
             key={JSON.stringify([
               size,
@@ -409,7 +392,7 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
           <p>
             {season
               ? "All completed fixtures in this season."
-              : team && windowDays !== policy.days
+              : teamsOnly && windowDays !== policy.days
                 ? windowDays
                   ? "Last 30 days."
                   : "All verified seasons."
@@ -428,7 +411,10 @@ export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
             before rounding.
           </p>
           <p>
-            Only checked-in players count. Each team result counts once.
+            Only checked-in players count.{" "}
+            {teamsOnly
+              ? "Each team result counts once."
+              : "City rankings use your profile city."}
             Friendlies, no-shows and unverified scores are excluded. XP and
             season standings are separate.
           </p>

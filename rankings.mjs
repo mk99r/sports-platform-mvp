@@ -8,7 +8,7 @@ const rowsSQL = `
 select m.id game,m.starts,m.ends,m.sport_id sport,m.format,c.side_size size,
  s.id season,s.name season_name,s.rules,co.name competition,
  r.ranking_verified_at verified,r.a,r.b,r.decider,r.explanation,i.share_roster,
- l.side,i.id identity,i.player_tier,ps.assists,ps.details,p.name,p.active and p.role='player' as active,ps.goals,
+ l.side,p.city player_city,i.id identity,i.player_tier,ps.assists,ps.details,p.name,p.active and p.role='player' as active,ps.goals,
  t.city team_city,case when e.club is null and e.partner is not null then
  array(select pp.city from sport_identities ii join profiles pp on pp.id=ii.player where ii.id in(e.applicant,e.partner)) end pair_cities,
  e.club,e.applicant,e.partner,e.name entrant,coalesce(t.name,e.name) team,
@@ -93,9 +93,9 @@ function board(rows, teams, identity, clubs) {
         outcome === "Win" ? "wins" : outcome === "Draw" ? "draws" : "losses"
       ]++;
     }
+    record.local = teams ? first.local : first.playerLocal;
     if (teams) {
       record.city = first.team_city;
-      record.local = first.local;
       const outcomes = list.map((r) => result(r).outcome[0]);
       let run = 0,
         best = 0;
@@ -127,11 +127,10 @@ function board(rows, teams, identity, clubs) {
     });
   }
   assign(ranked, "rank");
-  if (teams)
-    assign(
-      ranked.filter((r) => r.local),
-      "cityRank",
-    );
+  assign(
+    ranked.filter((r) => r.local),
+    "cityRank",
+  );
   return { ranked, placements: records.filter((r) => r.mine && !r.rank) };
 }
 
@@ -259,7 +258,7 @@ export async function syncTiers({ all }, sportId, game = null) {
     }
   }
 }
-export function projectRankings(rows, sport, identity, teams, now) {
+export function projectRankings(rows, sport, identity, teams, now, home = "") {
   const cutoff = now - policy.days * 86400000;
   const clubs = new Set(teams.map((t) => t.id));
   const { verified, pending, careers } = eligible(rows, sport, identity, now);
@@ -278,6 +277,7 @@ export function projectRankings(rows, sport, identity, teams, now) {
     if (!first.active) continue;
     people.push({
       name: shortName(first.name),
+      local: first.playerLocal,
       mine: id === identity,
       history: histories.get(id),
       ...careers.get(id),
@@ -330,7 +330,18 @@ export function projectRankings(rows, sport, identity, teams, now) {
     badges: badges(histories.get(identity) || [], sport.name),
     players: leaderboard(people, sport.records_goals),
     demo: !process.env.DATABASE_URL
-      ? leaderboard(samples(sport.name), sport.records_goals)
+      ? leaderboard(
+          samples(sport.name).map((p, i) => ({
+            ...p,
+            local:
+              home ===
+              cityKey(
+                ["Dubai", "Abu Dhabi", "Sharjah", "Dubai"][i] ??
+                  "Ras Al Khaimah",
+              ),
+          })),
+          sport.records_goals,
+        )
       : [],
     policy,
     cutoff,
@@ -357,8 +368,9 @@ export async function rankings({ one, all }, identity, teams, city) {
   const home = cityKey(city);
   const rows = await all(rowsSQL, identity.sport);
   return projectRankings(
-    rows.map(({ pair_cities, ...row }) => ({
+    rows.map(({ pair_cities, player_city, ...row }) => ({
       ...row,
+      playerLocal: !!home && cityKey(player_city) === home,
       local:
         !!home &&
         (row.club ? [row.team_city] : pair_cities || []).some(
@@ -369,5 +381,6 @@ export async function rankings({ one, all }, identity, teams, city) {
     identity.id,
     teams,
     Date.now(),
+    home,
   );
 }

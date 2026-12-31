@@ -121,6 +121,11 @@ try {
         "select i.* from sport_identities i join sports s on s.id=i.sport where s.name='Football' limit 4",
       );
       const sport = players[0].sport;
+      await all(
+        "update profiles set city=case when id=$1 then 'Dubai' else 'Ras Al Khaimah' end where id=any($2::uuid[])",
+        players[0].player,
+        players.map((p) => p.player),
+      );
       const facility = (
         await one("select id from facilities where sport=$1", sport)
       ).id;
@@ -332,6 +337,12 @@ try {
   assert.equal(data.progress.played, 6);
   assert.equal(data.players.length, 3);
   assert.equal(data.demo.length, 10);
+  assert.equal(data.demo.filter((p) => p.local).length, 6);
+  assert.equal(data.players.filter((p) => p.local).length, 2);
+  assert.equal(data.players.find((p) => p.mine).local, false);
+  assert.equal(data.players.find((p) => p.local).cityRank, 1);
+  assert.equal(board.players.ranked.filter((p) => p.local).length, 2);
+  assert.equal(board.players.ranked.find((p) => p.local).cityRank, 1);
   assert.deepEqual(
     data.players.map((p) => p.tier),
     ["Amateur", "Amateur", "Beginner"],
