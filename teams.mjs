@@ -169,7 +169,13 @@ export async function manageTeam(
     const recruiting = z.boolean().parse(d.recruiting);
     const opening = message.parse(d.opening);
     check(!recruiting || opening, "Describe the opening first.");
-    await save("clubs", { name, recruiting, opening }, club.id);
+    const city = z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .parse(d.city === undefined ? club.city : d.city);
+    await save("clubs", { name, recruiting, opening, city }, club.id);
     if (!recruiting)
       await all(
         "update team_requests set status='Revoked' where club=$1 and kind='Application' and status='Pending' and expires_at>now()",

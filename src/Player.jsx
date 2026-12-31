@@ -24,6 +24,7 @@ import { Venues } from "./Hub";
 import { Logo } from "./ui";
 import { Rankings } from "./Rankings";
 import { Competitions } from "./Competitions";
+import { Teams } from "./Teams";
 import { Profile } from "./Profile";
 import { GameRow } from "./Play";
 import { Detail, Matches } from "./Bookings";
@@ -33,7 +34,7 @@ const shortcuts = [
   ["My profile", UserRound, "Profile"],
   ["Notifications", Bell, "Notifications"],
   ["Switch sport", ArrowLeftRight, "Profile", ".sportSwitcher"],
-  ["My teams", UsersRound, "Profile", ".teamList"],
+  ["Bookings & receipts", CalendarDays, "My matches"],
   ["Challenges", Swords, "Profile", ".challenges"],
   ["Performance", Activity, "Profile", ".analysisBox"],
   ["Match history", History, "Profile", ".pastGames"],
@@ -42,11 +43,17 @@ const shortcuts = [
 const tabs = {
   Home: House,
   Tournaments: Trophy,
-  "My matches": CalendarDays,
+  Teams: UsersRound,
   Venues: MapPin,
   Rankings: ChartNoAxesColumn,
 };
-const screens = [...Object.keys(tabs), "Notifications", "Details", "Profile"];
+const screens = [
+  ...Object.keys(tabs),
+  "My matches",
+  "Notifications",
+  "Details",
+  "Profile",
+];
 function route() {
   const [view, id] = location.hash
     .slice(1)
@@ -273,11 +280,12 @@ export function Player({
             }
             onClick={() => {
               go(tab);
-              run("state");
+              if (tab === "Teams") refresh();
+              else run("state");
             }}
           >
             <Icon />
-            {tab === "My matches" ? "Matches" : tab}
+            {tab}
           </button>
         ))}
       </nav>
@@ -289,6 +297,9 @@ export function Player({
             {view !== "Details" && view !== "Profile" && <h1>{view}</h1>}
             {view === "Tournaments" && <Competitions {...props} />}
             {view === "Rankings" && <Rankings {...props} refresh={refresh} />}
+            {view === "Teams" && (
+              <Teams key={me.identity.id} {...props} refresh={refresh} />
+            )}
             {view === "Venues" && <Venues db={db} go={go} />}
 
             {view === "Details" && (
@@ -318,7 +329,7 @@ export function Player({
                 <Inbox db={db} run={run} go={go}>
                   <TeamInbox db={db} run={run} />
                   {pending > 0 && (
-                    <button onClick={() => go("Profile")}>
+                    <button onClick={() => go("Teams")}>
                       Manage {me.identity.name} teams & challenges
                     </button>
                   )}

@@ -143,7 +143,11 @@ try {
         members = [],
         games = [];
       for (const name of ["A", "B"]) {
-        const team = await save("clubs", { sport, name: "Team " + name });
+        const team = await save("clubs", {
+          sport,
+          name: "Team " + name,
+          city: clubs.length ? "Dubai" : "Ras Al Khaimah",
+        });
         clubs.push(team);
         entries.push(
           await save("season_entries", {
@@ -230,7 +234,8 @@ try {
   );
   const act = (actor, action, data) =>
     transaction((q) => operate(q, actor, action, data, assert, {}));
-  const get = () => transaction((q) => rankings(q, players[0], [clubs[0]]));
+  const get = () =>
+    transaction((q) => rankings(q, players[0], [clubs[0]], "RAK"));
   const version = (game) =>
     transaction(
       async (q) =>
@@ -360,6 +365,8 @@ try {
     board.teams.ranked.map((r) => r.played),
     [5, 5],
   );
+  assert.equal(board.teams.ranked.find((r) => r.mine).cityRank, 1);
+  assert.equal(board.teams.ranked.find((r) => !r.mine).cityRank, undefined);
   for (const r of board.teams.ranked) {
     assert.equal(r.form.length, 5);
     assert.equal(r.winRate, 20 * r.wins);

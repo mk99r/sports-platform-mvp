@@ -136,7 +136,7 @@ function TeamComparison({ entries }) {
     </details>
   );
 }
-export function Rankings({ db, open, go, refresh }) {
+export function Rankings({ db, open, go, refresh, teamsOnly = false }) {
   useEffect(() => {
     const update = () => refresh();
     window.addEventListener("focus", update);
@@ -148,29 +148,47 @@ export function Rankings({ db, open, go, refresh }) {
   }, [refresh]);
   const { me, rankings, seasons } = db;
   const { boards, policy, progress, pending } = rankings;
-  const formats = boards.filter((b) => !b.season).map((b) => b.size);
-  const [size, choose] = useState(
-    () =>
-      boards.find((b) => !b.season && b.players.ranked.some((r) => r.mine))
-        ?.size ||
-      boards.find((b) => !b.season && b.players.placements.length)?.size ||
-      formats.find((n) =>
-        seasons.some((s) => s.side_size === n && s.fixtures.length),
-      ) ||
-      formats[0],
+  const formats = boards
+    .filter((b) => !b.season && (!teamsOnly || b.size > 1))
+    .map((b) => b.size);
+  const [size, choose] = useState(() =>
+    teamsOnly
+      ? boards.find(
+          (b) => !b.season && b.size > 1 && b.teams.ranked.some((r) => r.local),
+        )?.size ||
+        boards.find((b) => !b.season && b.size > 1 && b.teams.ranked.length)
+          ?.size ||
+        formats[0]
+      : boards.find((b) => !b.season && b.players.ranked.some((r) => r.mine))
+          ?.size ||
+        boards.find((b) => !b.season && b.players.placements.length)?.size ||
+        formats.find((n) =>
+          seasons.some((s) => s.side_size === n && s.fixtures.length),
+        ) ||
+        formats[0],
   );
   const [season, period] = useState("");
-  const [team, mode] = useState(false);
+  const [team, mode] = useState(teamsOnly);
+  const [area, setArea] = useState(me.city?.trim() ? "city" : "uae");
   const selected = boards.find(
     (b) => b.size === size && b.season === (season || null),
   );
   const [windowDays, setDays] = useState(policy.days);
-  const subject =
+  const full =
     team && !season && windowDays !== policy.days
       ? rankings.teamHistory?.find(
           (b) => b.size === size && b.days === windowDays,
         )?.teams
       : selected?.[team ? "teams" : "players"];
+  const subject =
+    teamsOnly && area === "city"
+      ? {
+          ranked: full?.ranked
+            .filter((r) => r.local)
+            .map((r) => ({ ...r, rank: r.cityRank })),
+          placements: full?.placements.filter((r) => r.local),
+        }
+      : full;
   const entries = [...(subject?.ranked || []), ...(subject?.placements || [])];
   const ranked = subject?.ranked || [];
   const mine = [
@@ -190,8 +208,22 @@ export function Rankings({ db, open, go, refresh }) {
         : "Teams";
   return (
     <div className="rankHub">
-      <PlayerBoard db={db} />
-      <h2>Competition records</h2>
+      {teamsOnly ? (
+        <label className="teamArea">
+          Ranking area
+          <select value={area} onChange={(e) => setArea(e.target.value)}>
+            {me.city?.trim() && (
+              <option value="city">My city · {me.city}</option>
+            )}
+            <option value="uae">Whole country · UAE</option>
+          </select>
+        </label>
+      ) : (
+        <>
+          <PlayerBoard db={db} />
+          <h2>Competition records</h2>
+        </>
+      )}
       <div className="rankFilters">
         <label>
           {me.identity.name}
@@ -201,7 +233,7 @@ export function Rankings({ db, open, go, refresh }) {
             onChange={(e) => {
               choose(+e.target.value);
               period("");
-              mode(false);
+              mode(teamsOnly);
             }}
           >
             {formats.map((n) => (
@@ -241,7 +273,7 @@ export function Rankings({ db, open, go, refresh }) {
           </select>
         </label>
       </div>
-      {teamLabel && (
+      {!teamsOnly && teamLabel && (
         <div className="rankTabs">
           {["Players", teamLabel].map((t, k) => (
             <button
@@ -282,34 +314,26 @@ export function Rankings({ db, open, go, refresh }) {
             </details>
           </div>
         ))}
-        {!mine.length && (
-          <div className="rankMe">
-            <strong>
-              {team
-                ? "No team results yet"
-                : "Your qualification · 0 / " + policy.minimum}
-            </strong>
-            {!team && <progress value={0} max={policy.minimum} />}
-            <p>
-              {policy.minimum} independently verified competition games are
-              needed in this format and period.
-            </p>
-            <button className="link" onClick={() => go("Tournaments")}>
-              View tournaments <ChevronRight />
-            </button>
-          </div>
-        )}
-        {team && entries.length > 0 && (
-          <TeamComparison
-            key={JSON.stringify([
-              size,
-              season,
-              windowDays,
-              entries.map((r) => r.name),
-            ])}
-            entries={entries}
-          />
-        )}
+        {!mine.length &&
+          (!teamsOnly || (!ranked.length && me.teams.length > 0)) && (
+            <div className="rankMe">
+              <strong>
+                {team
+                  ? teamsOnly
+                    ? "No results for your team in this selection"
+                    : "No team results yet"
+                  : "Your qualification · 0 / " + policy.minimum}
+              </strong>
+              {!team && <progress value={0} max={policy.minimum} />}
+              <p>
+                {policy.minimum} independently verified competition games are
+                needed in this format and period.
+              </p>
+              <button className="link" onClick={() => go("Tournaments")}>
+                View tournaments <ChevronRight />
+              </button>
+            </div>
+          )}
         {ranked.length ? (
           <table>
             <caption>Points per game</caption>
@@ -335,6 +359,9 @@ export function Rankings({ db, open, go, refresh }) {
                   <td>
                     {r.name}
                     {r.mine ? " •" : ""}
+                    {teamsOnly && r.city && (
+                      <small className="teamCity">{r.city}</small>
+                    )}
                   </td>
                   <td>{r.played}</td>
                   <td>{r.wins}</td>
@@ -346,10 +373,39 @@ export function Rankings({ db, open, go, refresh }) {
             </tbody>
           </table>
         ) : (
-          <p>No qualifying entries yet.</p>
+          <p>
+            {teamsOnly
+              ? "No qualifying " +
+                teamLabel.toLowerCase() +
+                " yet in " +
+                (area === "city" ? me.city : "the UAE") +
+                ". A ranking requires " +
+                policy.minimum +
+                " verified games in this format and period."
+              : "No qualifying entries yet."}
+          </p>
+        )}
+        {team && entries.length > 0 && (
+          <TeamComparison
+            key={JSON.stringify([
+              size,
+              season,
+              windowDays,
+              entries.map((r) => r.name),
+            ])}
+            entries={entries}
+          />
         )}
         <details>
           <summary>How rankings work · v{policy.version}</summary>
+          {teamsOnly && (
+            <p>
+              {teamLabel === "Pairs"
+                ? "Pairs count in either partner’s profile city."
+                : "Local rankings use the team home city set by its captain."}{" "}
+              Change your city in Edit profile.
+            </p>
+          )}
           <p>
             {season
               ? "All completed fixtures in this season."
@@ -378,62 +434,69 @@ export function Rankings({ db, open, go, refresh }) {
           </p>
         </details>
       </section>
-      <section className="rankPanel">
-        <h2>{me.identity.name} achievements</h2>
-        <p>
-          All formats · Lifetime · {earned.length} of {progress.awards.length}{" "}
-          earned
-        </p>
-        <div className="rankMetrics">
-          {[
-            [progress.played, "Played"],
-            [progress.points, "Points"],
-            [progress.best, "Best streak"],
-          ].map(([value, label]) => (
-            <div key={label}>
-              <b>{value}</b>
-              {label}
-            </div>
-          ))}
-        </div>
-        {progress.awards.map(({ name, description, goal, count, proof }, k) => {
-          const Icon = icons[k];
-          return (
-            <div className={"rankAward" + (proof ? " earned" : "")} key={name}>
-              <Icon />
-              <div>
-                <strong>{name}</strong>
-                <p>{description}</p>
-                {proof ? (
-                  <Proof entry={proof} db={db} open={open} />
-                ) : (
-                  <progress aria-label={name} value={count} max={goal} />
-                )}
+      {!teamsOnly && (
+        <section className="rankPanel">
+          <h2>{me.identity.name} achievements</h2>
+          <p>
+            All formats · Lifetime · {earned.length} of {progress.awards.length}{" "}
+            earned
+          </p>
+          <div className="rankMetrics">
+            {[
+              [progress.played, "Played"],
+              [progress.points, "Points"],
+              [progress.best, "Best streak"],
+            ].map(([value, label]) => (
+              <div key={label}>
+                <b>{value}</b>
+                {label}
               </div>
-              <small>{proof ? "Earned" : count + "/" + goal}</small>
-            </div>
-          );
-        })}
-        {!!pending.length && (
-          <details>
-            <summary>Awaiting verification ({pending.length})</summary>
-            <p>
-              These matches do not count yet. Another official must verify the
-              result after the scheduled finish.
-            </p>
-            {pending.map((e) => (
-              <button
-                key={e.game}
-                className="rankProof"
-                onClick={() => open(db.games.find((g) => g.id === e.game))}
-              >
-                {day(e.starts)} · {e.competition}
-                <ChevronRight />
-              </button>
             ))}
-          </details>
-        )}
-      </section>
+          </div>
+          {progress.awards.map(
+            ({ name, description, goal, count, proof }, k) => {
+              const Icon = icons[k];
+              return (
+                <div
+                  className={"rankAward" + (proof ? " earned" : "")}
+                  key={name}
+                >
+                  <Icon />
+                  <div>
+                    <strong>{name}</strong>
+                    <p>{description}</p>
+                    {proof ? (
+                      <Proof entry={proof} db={db} open={open} />
+                    ) : (
+                      <progress aria-label={name} value={count} max={goal} />
+                    )}
+                  </div>
+                  <small>{proof ? "Earned" : count + "/" + goal}</small>
+                </div>
+              );
+            },
+          )}
+          {!!pending.length && (
+            <details>
+              <summary>Awaiting verification ({pending.length})</summary>
+              <p>
+                These matches do not count yet. Another official must verify the
+                result after the scheduled finish.
+              </p>
+              {pending.map((e) => (
+                <button
+                  key={e.game}
+                  className="rankProof"
+                  onClick={() => open(db.games.find((g) => g.id === e.game))}
+                >
+                  {day(e.starts)} · {e.competition}
+                  <ChevronRight />
+                </button>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
     </div>
   );
 }

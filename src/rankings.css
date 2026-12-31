@@ -39,6 +39,11 @@
   padding: 11px;
   font-size: 14px;
 }
+.athlete .rankTabs button[aria-pressed="false"] {
+  background: #10233d;
+  color: #d3e4f5;
+  box-shadow: inset 0 0 0 1px #284363;
+}
 .athlete .rankTabs button[aria-pressed="true"] {
   background: #00e4f3;
   color: #041220;
@@ -199,4 +204,23 @@
 .formRun [data-outcome="L"] {
   color: #ff969f;
   background: #451e2b;
+}
+.athlete .personal.teamPage {
+  display: block;
+}
+.teamArea {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #aabed6;
+}
+.teamArea select {
+  width: 100%;
+  min-width: 0;
+}
+.teamCity {
+  display: block;
+  color: #aabed6;
+  font-weight: 400;
+  margin-top: 4px;
 }

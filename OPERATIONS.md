@@ -173,3 +173,7 @@ Lifetime badges include ten appearances, five straight wins, a perfect rating, P
 Apply supabase/migrations/015_squads.sql once after 014 on hosted databases before deploying the backend and rebuilt client. Local startup runs this migration automatically. Existing memberships default to unconfirmed availability, no number, no position override and no deputy privileges. Partial indexes enforce unique active numbers and a single active deputy per club. Rejoining creates a fresh membership. Captain transfers clear deputy status on the promoted member.
 
 Ranking comparisons are computed on read with the existing verification and dispute rules. The default window is still 90 days. Scores use the recorded side totals, with any deciding side counted in the outcome only. Team filters do not change player progression or standings.
+
+## UAE team locations
+
+Apply supabase/migrations/016_team_city.sql after 015 on hosted databases before the backend update. Local startup applies it automatically. Legacy clubs default to the original launch city, Ras Al Khaimah. New clubs start with the creator's profile city and captains can edit this independently. Rankings use current home cities for every period. The national scope includes the entire UAE-only deployment. Add explicit country fields before expanding outside the UAE.

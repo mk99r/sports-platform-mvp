@@ -76,7 +76,8 @@ test("mobile player and venue operations", async ({ page }) => {
   await page.getByText("Football · Doubles").first().click();
   await click("Cancel booking");
   await see("Booking cancelled");
-  await click("Matches");
+  await click("Open menu");
+  await click("Bookings & receipts");
   await see("Cancelled");
   await click("Home");
   await page.getByText("Football · Doubles").click();
@@ -157,7 +158,21 @@ test("player accessibility and responsive layouts", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await page.getByRole("button", { name: "Open menu" }).click();
-    await drawer.getByText("My teams").click();
+    await drawer.getByText("Bookings & receipts").click();
+    await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "Player" })
+      .getByText("Teams")
+      .click();
+    await expect(
+      page.getByText("You don’t belong to a team yet."),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Team rankings", exact: true })
+      .click();
+    await expect(page.getByLabel("Ranking area")).toHaveValue("city");
+    await page.getByLabel("Ranking area").selectOption("uae");
+    await page.getByRole("button", { name: "My teams", exact: true }).click();
     await expect(page.locator(".teamList h2")).toBeInViewport();
     await page.getByRole("button", { name: "Open menu" }).click();
     await drawer.getByText("Switch sport").click();
@@ -261,7 +276,8 @@ test("mobile filters, decline, last place conflict, waitlist and receipt", async
   await click("Join waitlist");
   await expect(page.getByRole("heading", { name: "Waiting" })).toBeVisible();
   await api(other, "leave", { game, booking });
-  await click("Matches");
+  await click("Open menu");
+  await click("Bookings & receipts");
   await page.getByText("Football · Final spot").first().click();
   await click("Join match");
   await click("Confirm & pay AED 48");
@@ -485,7 +501,7 @@ test("five sports and read-only player tier", async ({ page }) => {
   await expect(page.locator("nav button")).toHaveText([
     "Home",
     "Tournaments",
-    "Matches",
+    "Teams",
     "Venues",
     "Rankings",
   ]);
@@ -554,6 +570,11 @@ test("captain recruits and manages a player on mobile", async ({
   await press(page, "Create team");
   await page.getByLabel("Team name").fill("RAK Hoops");
   await press(page, "Create team now");
+  await page
+    .getByRole("navigation", { name: "Player" })
+    .getByText("Teams")
+    .click();
+  await expect(page.locator(".clubRow")).toContainText("RAK Hoops");
   await page.getByText("Manage team", { exact: true }).click();
   await page.getByLabel("My team availability").selectOption("Available");
   await expect(page.getByText("Availability saved")).toBeVisible();
@@ -951,6 +972,8 @@ test("season from registration to published league standings", async ({
     best: 5 - i,
     scored: 10 - 2 * i,
     conceded: i * 2,
+    local: i > 0,
+    cityRank: i || undefined,
     form: Array.from("WWWWW".slice(i) + "L".repeat(i)),
   }));
   await player.goto("/#Rankings");
@@ -967,6 +990,20 @@ test("season from registration to published league standings", async ({
     ),
   ).toBe(true);
   await comparison.screenshot({ path: "test-results/team-comparison.png" });
+  await click(player, "Teams");
+  await click(player, "Team rankings");
+  const table = player.locator(".rankPanel tbody tr");
+  await expect(table).toHaveCount(2);
+  await expect(table.first()).toContainText("Dunes");
+  await expect(table.first().locator("td").first()).toHaveText("1");
+  await player.screenshot({
+    path: "test-results/local-teams.png",
+    animations: "disabled",
+  });
+  await player.getByLabel("Ranking area").selectOption("uae");
+  await expect(table).toHaveCount(3);
+  await expect(table.first()).toContainText("Falcons");
+  await expect(table.nth(1).locator("td").first()).toHaveText("2");
   await player.close();
   await peer.close();
 });

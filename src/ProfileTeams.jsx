@@ -13,7 +13,7 @@ function Membership({ team, run, db }) {
         <div>
           <b>{team.name}</b>
           <small>
-            {team.sport} · {team.role} · {team.members}{" "}
+            {team.city} · {team.sport} · {team.role} · {team.members}{" "}
             {team.members === 1 ? "member" : "members"}
           </small>
         </div>
@@ -73,7 +73,7 @@ export function ProfileTeams({ db, run }) {
       {!teams.length && (
         <p>
           <Users />
-          You haven’t joined a team yet.
+          You don’t belong to a team yet.
         </p>
       )}
       <div className="teamActions">
@@ -119,6 +119,12 @@ export function ProfileTeams({ db, run }) {
                 label="Team name"
                 minLength={2}
                 maxLength={60}
+              />
+              <Field
+                name="city"
+                label="Team home city"
+                value={db.me.city || "Ras Al Khaimah"}
+                maxLength={160}
               />
               <input type="hidden" name="sport" value={db.me.identity.sport} />
             </>

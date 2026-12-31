@@ -354,7 +354,7 @@ export function TeamTools({ db, team, run }) {
           <details>
             <summary>Team settings & recruitment</summary>
             <Form
-              key={team.name + team.opening + team.recruiting}
+              key={team.name + team.city + team.opening + team.recruiting}
               label="Save team"
               on={(d) => {
                 if (
@@ -381,6 +381,12 @@ export function TeamTools({ db, team, run }) {
                 value={team.name}
                 minLength={2}
                 maxLength={60}
+              />
+              <Field
+                name="city"
+                label="Team home city"
+                value={team.city}
+                maxLength={160}
               />
               <label className="visiblePlayer">
                 <input

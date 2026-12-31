@@ -130,7 +130,7 @@ export async function operate(
       me.sports = identity?.name || "";
       me.position = identity?.position || "";
       const memberships = await all(
-        `select c.id,c.name,c.recruiting,c.opening,s.name as sport,m.role,m.identity_id,c.sport sport_id,
+        `select c.id,c.name,c.city,c.recruiting,c.opening,s.name as sport,m.role,m.identity_id,c.sport sport_id,
         case when m.role='Captain' then c.invite_code end as invite_code,
         (select count(*)::int from club_members r where r.club=c.id and r.left_at is null) as members
         from club_members m join clubs c on m.club=c.id join sports s on s.id=c.sport
@@ -172,7 +172,7 @@ export async function operate(
         delete g.referee;
       }
     const ranking = identity
-      ? await rankings({ one, all }, identity, me.teams)
+      ? await rankings({ one, all }, identity, me.teams, me.city)
       : null;
     if (identity) me.progress.tier = identity.player_tier = ranking.career.tier;
     return {
@@ -350,7 +350,11 @@ export async function operate(
     check(player);
     let club;
     if (action === "club.create") {
-      const data = parse({ name: str.min(2).max(60), sport: id });
+      const data = parse({
+        name: str.min(2).max(60),
+        sport: id,
+        city: str.optional(),
+      });
       check(
         await one("select id from sports where active and id=$1", data.sport),
         "Choose an active sport",
@@ -359,6 +363,7 @@ export async function operate(
         identity?.sport === data.sport,
         "Create a team in your active sport.",
       );
+      data.city ??= me.city?.trim() || "Ras Al Khaimah";
       club = await save("clubs", data);
       await save("club_members", {
         club: club.id,

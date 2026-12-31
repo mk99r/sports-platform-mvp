@@ -97,3 +97,9 @@ Use Leaders to select statistics. Most improved compares the last three match ra
 Open Profile, choose a sport and expand Manage team or View roster. Set your availability for this team. Captains can open Squad details to assign a number (1–99), set a position or appoint one vice-captain. The vice-captain can edit numbers and positions. Clearing a position returns to the sport profile position. Availability helps with nominations and does not change any booking or confirmed lineup.
 
 In Rankings, scroll to Competition records, choose a team format and open Teams or Pairs. Select 30 days, 90 days, all time or a season. Compare two entries using the selectors above their form, win rates, points and scores. A team needs five verified games in the selected period and format for a public rank. Your own qualifying record is visible earlier.
+
+## Teams tab and UAE rankings
+
+Use Teams in the player navigation to view memberships, manage challenges, recruit or join a team in your active sport. Team rankings starts with the profile city. Select Whole country to see the UAE table. RAK and Ras Al Khaimah match. For racket sports a pair qualifies locally in either partner's city. Local and national ranks use the same verified results and minimum games. Change your city in Edit profile. Captains can change a team's home city under Team settings & recruitment.
+
+The hamburger menu includes Bookings & receipts for upcoming, waiting and past bookings. Existing My matches links and receipt links still work.

@@ -9,6 +9,8 @@ select m.id game,m.starts,m.ends,m.sport_id sport,m.format,c.side_size size,
  s.id season,s.name season_name,s.rules,co.name competition,
  r.ranking_verified_at verified,r.a,r.b,r.decider,r.explanation,i.share_roster,
  l.side,i.id identity,i.player_tier,ps.assists,ps.details,p.name,p.active and p.role='player' as active,ps.goals,
+ t.city team_city,case when e.club is null and e.partner is not null then
+ array(select pp.city from sport_identities ii join profiles pp on pp.id=ii.player where ii.id in(e.applicant,e.partner)) end pair_cities,
  e.club,e.applicant,e.partner,e.name entrant,coalesce(t.name,e.name) team,
  (s.status='Completed' and co.kind='Tournament' and not exists
  (select 1 from season_fixtures later where later.season=s.id and later.round_no>f.round_no)) as final
@@ -92,6 +94,8 @@ function board(rows, teams, identity, clubs) {
       ]++;
     }
     if (teams) {
+      record.city = first.team_city;
+      record.local = first.local;
       const outcomes = list.map((r) => result(r).outcome[0]);
       let run = 0,
         best = 0;
@@ -117,10 +121,17 @@ function board(rows, teams, identity, clubs) {
   const ranked = records
     .filter((r) => r.played >= policy.minimum)
     .sort((a, b) => compare(a, b) || a.name.localeCompare(b.name));
-  ranked.forEach(
-    (r, k) =>
-      (r.rank = k && !compare(ranked[k - 1], r) ? ranked[k - 1].rank : k + 1),
-  );
+  function assign(list, key) {
+    list.forEach((r, k) => {
+      r[key] = k && !compare(list[k - 1], r) ? list[k - 1][key] : k + 1;
+    });
+  }
+  assign(ranked, "rank");
+  if (teams)
+    assign(
+      ranked.filter((r) => r.local),
+      "cityRank",
+    );
   return { ranked, placements: records.filter((r) => r.mine && !r.rank) };
 }
 
@@ -330,13 +341,30 @@ export function projectRankings(rows, sport, identity, teams, now) {
     progress: progress(history, sport.records_goals),
   };
 }
-export async function rankings({ one, all }, identity, teams) {
+function cityKey(city) {
+  const key =
+    city
+      ?.trim()
+      .toLowerCase()
+      .replace(/[.\s-]+/g, "") || "";
+  return key === "rak" ? "rasalkhaimah" : key;
+}
+export async function rankings({ one, all }, identity, teams, city) {
   const sport = await one(
     "select id,name,side_sizes,records_goals from sports where id=$1",
     identity.sport,
   );
+  const home = cityKey(city);
+  const rows = await all(rowsSQL, identity.sport);
   return projectRankings(
-    await all(rowsSQL, identity.sport),
+    rows.map(({ pair_cities, ...row }) => ({
+      ...row,
+      local:
+        !!home &&
+        (row.club ? [row.team_city] : pair_cities || []).some(
+          (c) => cityKey(c) === home,
+        ),
+    })),
     sport,
     identity.id,
     teams,
