@@ -131,3 +131,9 @@ In Teams → My teams, choose a team if you have several. Upcoming games from di
 If a side is short, its captain can select Ask venue for replacements. Venue staff see requests for assigned matches in Assignments. Managers see them in Schedule and Matches. Coordinate a replacement manually, invite them to the team, then nominate them. Filling the remaining nomination slots clears the request. Reopen it if someone declines.
 
 Fixture history includes completed and cancelled games. The win, draw and loss summary counts verified competitive results without an open dispute. It is separate from ranking eligibility. A friendly is participation only.
+
+## Opponent discovery
+
+In Challenges, expand Challenge a team. Invite a team sends a private invitation. Open challenge publishes to teams in your active sport. Select the venue, format and duration, choose a Dubai date and use Find free times. Suggestions start on the half hour. You may also enter an exact future start. Times remain subject to availability.
+
+Under Find an opponent, filter listings and expand a team's profile to review general availability and up to five recent verified competitive results. A captain or authorized member can request a game for their team and withdraw before selection. Choosing a requester closes the listing and sends one proposal for venue approval. The venue still schedules the match. Confirm places through the normal fixture workflow.

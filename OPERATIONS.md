@@ -199,3 +199,7 @@ Apply supabase/migrations/019_play_interest.sql after 018 before deploying the s
 ## Team fixture coordination (020)
 
 Back up first. Apply supabase/migrations/020_fixture_squads.sql after 019 before deploying the application. Local startup applies it automatically. Responses are per game and active membership. Only the member and their captain receive individual responses. Replacement requests are per team and game, visible to venue operators through their existing match scope. No public recruitment post, automatic assignment, payment, hold or scoring change is made.
+
+## Opponent search (021)
+
+Back up first and apply supabase/migrations/021_opponent_search.sql after 020. Local startup applies this additive migration automatically. Search and request records are separate from matches. Search selection locks the listing and creates a single Accepted challenge in the same transaction. The venue's existing scheduling transaction checks the facility again. No reservation hold, fee or payment is triggered by an invitation, search or selection. Unselected requesters receive an in-app update. Expired searches leave the feed and remain stored.

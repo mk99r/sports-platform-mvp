@@ -1,4 +1,5 @@
 import {
+  opponentState,
   challengeState,
   challengeAction,
   prepareFixture,
@@ -216,6 +217,8 @@ where h.game=any($1::uuid[]) and m.status='Open' and m.deadline>now()
 group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
               ids,
             ),
+      searches:
+        identity && me.teams.length ? await opponentState(all, identity) : [],
       challenges: await challengeState(all, me, identity),
       seasons: await competitionState(all, me, identity),
       rankings: ranking,

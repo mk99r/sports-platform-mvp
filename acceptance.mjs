@@ -525,6 +525,41 @@ const offer = {
 await home("challenge.propose", { ...offer, guest: host }, true);
 await home("challenge.propose", { ...offer, guest: club }, true);
 await home("challenge.propose", { ...offer, size: 5 }, true);
+const openOffer = { ...offer, starts: date + "T05:00Z", level: "All levels" };
+const thirdClub = client();
+await thirdClub("register", {
+  name: "Third Club",
+  email: "thirdClub" + key + "@example.com",
+  password,
+  sport: tennis,
+});
+await thirdClub("club.create", { name: "Third Club", sport: tennis });
+const thirdClubId = (await thirdClub("state")).me.teams[0].id;
+const { id: search } = await home("challenge.publish", openOffer);
+await thirdClub("challenge.apply", { search, guest: thirdClubId });
+assert(!(await p("state")).searches.some((x) => x.id === search));
+await home("challenge.apply", { search, guest: host }, true);
+await away("challenge.apply", { search, guest: guestClub });
+await away("challenge.apply", { search, guest: guestClub }, true);
+await away("challenge.select", { search, guest: guestClub }, true);
+await away("challenge.retract", { search, guest: guestClub });
+await home("challenge.select", { search, guest: guestClub }, true);
+await away("challenge.apply", { search, guest: guestClub });
+await home("challenge.select", { search, guest: guestClub });
+await home("challenge.select", { search, guest: guestClub }, true);
+assert(
+  (await thirdClub("state")).notes.some((n) =>
+    n.message.includes("chose another opponent"),
+  ),
+);
+const pendingSearch = (await m("state")).challenges.find(
+  (x) => x.host === host && x.guest === guestClub,
+);
+assert(pendingSearch && !pendingSearch.game);
+await m("challenge.respond", {
+  challenge: pendingSearch.id,
+  status: "Rejected",
+});
 const { id: challenge } = await home("challenge.propose", offer);
 const accept = { challenge, status: "Accepted" };
 await home("challenge.respond", accept, true);

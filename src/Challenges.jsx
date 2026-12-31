@@ -93,81 +93,328 @@ export function VenueChallenges({ db, run, go }) {
     </section>
   );
 }
+const levels = [
+  "All levels",
+  "Beginner",
+  "Amateur",
+  "Semi-Pro",
+  "Pro",
+  "Superstar",
+];
 function Proposal({ db, run }) {
   const { me } = db;
   const hosts = me.teams.filter((t) => t.role === "Captain" || t.can_challenge);
   const sizes =
     db.sports.find((s) => s.id === me.identity.sport)?.side_sizes || [];
+  const [mode, setMode] = React.useState(
+    me.opponents.length ? "Invite a team" : "Open challenge",
+  );
+  const [start, setStart] = React.useState("");
+  const [slots, setSlots] = React.useState(null);
+  const [dayKey, setDay] = React.useState(date(Date.now()));
+  const rev = React.useRef(0);
+  const publicOffer = mode === "Open challenge";
   if (!hosts.length) return null;
+  function clear() {
+    rev.current++;
+    setSlots(null);
+  }
+  function lookup(e) {
+    const data = Object.fromEntries(new FormData(e.currentTarget.form));
+    const request = ++rev.current;
+    run("challenge.slots", { ...data, day: dayKey }, (r) => {
+      if (request === rev.current) setSlots(r.slots);
+    });
+  }
   return (
     <details>
       <summary>Challenge a team</summary>
-      {!me.opponents.length ? (
-        <p>No other {me.identity.name} captains are available yet.</p>
+      <Field
+        label="Opponent selection"
+        name="mode"
+        items={["Invite a team", "Open challenge"]}
+        current={mode}
+        onChange={(e) => setMode(e.target.value)}
+      />
+      {!publicOffer && !me.opponents.length ? (
+        <p>No opponents yet. Publish an open challenge to find one.</p>
       ) : (
-        <Form
-          label="Send challenge"
-          on={(d) =>
-            run(
-              "challenge.propose",
-              { ...d, starts: new Date(d.starts + ":00+04:00") },
-              null,
-              "Challenge sent",
-            )
-          }
+        <div
+          onChange={(e) => {
+            if (
+              ["venue", "size", "duration", "host", "day"].includes(
+                e.target.name,
+              )
+            ) {
+              clear();
+              setStart("");
+            }
+          }}
         >
-          <Field name="host" label="Your team" items={options(hosts)} />
-          <Field
-            name="classification"
-            label="Match type"
-            items={["Friendly", "Competitive"]}
-          />
-          <p>
-            Friendly games record participation only. Competitive games require
-            a scoring official and independent review for XP.
-          </p>
-          <Field name="guest" label="Opponent" items={options(me.opponents)} />
-          <Field
-            name="venue"
-            label="Venue"
-            items={options(me.challengeVenues)}
-          />
-          <Field
-            name="size"
-            label="Format"
-            items={sizes.map((n) => [n, n + "v" + n])}
-          />
-          <Field
-            name="starts"
-            label="Proposed start (Dubai)"
-            type="datetime-local"
-            min={date(Date.now()) + "T" + time(Date.now())}
-          />
-          <Field
-            type="number"
-            name="duration"
-            label="Minutes"
-            min={15}
-            max={240}
-            value={60}
-          />
-          <Field
-            type="number"
-            name="price"
-            label="Proposed AED per player"
-            min={0}
-            step=".01"
-          />
-          <p>
-            Both captains agree first. The venue must then approve the slot and
-            price.
-          </p>
-        </Form>
+          <Form
+            label={publicOffer ? "Publish challenge" : "Send challenge"}
+            on={(d) =>
+              run(
+                publicOffer ? "challenge.publish" : "challenge.propose",
+                { ...d, starts: new Date(d.starts + ":00+04:00") },
+                () => {
+                  clear();
+                  setStart("");
+                },
+                publicOffer ? "Challenge published" : "Challenge sent",
+              )
+            }
+          >
+            <Field name="host" label="Your team" items={options(hosts)} />
+            {publicOffer ? (
+              <Field
+                name="level"
+                label="Preferred opponent level"
+                items={levels}
+              />
+            ) : (
+              <Field
+                name="guest"
+                label="Opponent"
+                items={options(me.opponents)}
+              />
+            )}
+            <Field
+              name="classification"
+              label="Match type"
+              items={["Friendly", "Competitive"]}
+            />
+            <p>
+              Friendly games record participation only. Competitive games
+              require a scoring official and independent review for XP.
+            </p>
+            <Field
+              name="venue"
+              label="Venue"
+              items={options(me.challengeVenues)}
+            />
+            <Field
+              name="size"
+              label="Format"
+              items={sizes.map((n) => [n, n + "v" + n])}
+            />
+            <Field
+              name="duration"
+              type="number"
+              label="Minutes"
+              min={15}
+              max={240}
+              value={60}
+            />
+            <Field
+              name="day"
+              type="date"
+              label="Check availability on"
+              current={dayKey}
+              min={date(Date.now())}
+              onChange={(e) => setDay(e.target.value)}
+            />
+            <button type="button" disabled={!dayKey} onClick={lookup}>
+              Find free times
+            </button>
+            {slots && (
+              <div className="slotTimes">
+                {!slots.length
+                  ? "No free times for this selection."
+                  : slots.map((s) => (
+                      <button
+                        key={s.start}
+                        type="button"
+                        aria-pressed={start === dayKey + "T" + time(s.start)}
+                        onClick={() => setStart(dayKey + "T" + time(s.start))}
+                      >
+                        {time(s.start)}
+                      </button>
+                    ))}
+              </div>
+            )}
+            <Field
+              name="starts"
+              type="datetime-local"
+              label="Proposed start (Dubai)"
+              current={start}
+              onChange={(e) => setStart(e.target.value)}
+              min={date(Date.now()) + "T" + time(Date.now())}
+            />
+            <Field
+              name="price"
+              type="number"
+              label="Proposed AED per player"
+              min={0}
+              step=".01"
+            />
+            <p>
+              Times are checked again on submission. The venue must approve the
+              fixture and price. No slot is held.
+            </p>
+          </Form>
+        </div>
       )}
     </details>
   );
 }
 
+function Opponents({ db, run }) {
+  const [filters, set] = React.useState({});
+  const teams = db.me.teams.filter(
+    (t) => t.role === "Captain" || t.can_challenge,
+  );
+  const rows = db.searches.filter(
+    (o) =>
+      o.managed ||
+      Object.entries(filters).every(
+        ([k, v]) =>
+          !v ||
+          (k === "date"
+            ? date(o.starts) === v
+            : k === "from"
+              ? time(o.starts) >= v
+              : k === "until"
+                ? time(o.starts) <= v
+                : String(o[k]) === v),
+      ),
+  );
+  return (
+    <section className="opponentFeed">
+      <h2>Find an opponent</h2>
+      <details>
+        <summary>Filter open challenges</summary>
+        {[
+          "location",
+          "venue_name",
+          "side_size",
+          "level",
+          "classification",
+          "date",
+          "from",
+          "until",
+        ].map((k, n) => (
+          <Field
+            key={k}
+            optional
+            name={k}
+            label={
+              [
+                "Location",
+                "Venue",
+                "Format",
+                "Level",
+                "Match type",
+                "Date",
+                "From (Dubai)",
+                "Until (Dubai)",
+              ][n]
+            }
+            current={filters[k] || ""}
+            type={n === 5 ? "date" : "time"}
+            items={
+              n < 5
+                ? [
+                    ["", "Any"],
+                    ...[...new Set(db.searches.map((o) => o[k]))].map((v) => [
+                      v,
+                      k === "side_size" ? v + "v" + v : v,
+                    ]),
+                  ]
+                : undefined
+            }
+            onChange={(e) => set({ ...filters, [k]: e.target.value })}
+          />
+        ))}
+        <button onClick={() => set({})}>Clear filters</button>
+      </details>
+      {!rows.length && (
+        <p>No open {db.me.identity.name} challenges for this selection.</p>
+      )}
+      {rows.map((o) => {
+        const eligible = teams.filter(
+          (t) => t.id !== o.host && !o.requests.some((r) => r.guest === t.id),
+        );
+        const act = (action, guest) =>
+          run(
+            "challenge." + action,
+            { search: o.id, guest },
+            null,
+            action === "select" ? "Awaiting venue approval" : "Search updated",
+          );
+        return (
+          <article key={o.id}>
+            <b>
+              {o.host_name} · {o.side_size}v{o.side_size}
+            </b>
+            <small>
+              {o.classification} · {o.level} · {money(o.price)} per player
+            </small>
+            <small>
+              {day(o.starts)} · {time(o.starts)}–{time(o.ends)} GST
+            </small>
+            <small>
+              {o.venue_name} · {o.location}
+            </small>
+            <details>
+              <summary>Team profile & recent form</summary>
+              <p>
+                {o.city} · {o.members} members · {o.available} generally
+                available
+              </p>
+              {o.form.length ? (
+                o.form.map((f, n) => (
+                  <small key={n}>
+                    {day(f.starts)} · vs {f.opponent} · {f.scored}–{f.conceded}{" "}
+                    {f.won_tie == null
+                      ? ""
+                      : f.won_tie
+                        ? "Won tiebreak"
+                        : "Lost tiebreak"}
+                  </small>
+                ))
+              ) : (
+                <p>No verified competitive results yet.</p>
+              )}
+            </details>
+            {o.managed ? (
+              <>
+                <strong>Your search · {o.requests.length} requests</strong>
+                {o.requests.map((r) => (
+                  <button key={r.guest} onClick={() => act("select", r.guest)}>
+                    Choose {r.name} · {r.city}
+                  </button>
+                ))}
+                <button onClick={() => act("close")}>Close search</button>
+              </>
+            ) : (
+              <>
+                {o.requests.map((r) => (
+                  <button key={r.guest} onClick={() => act("retract", r.guest)}>
+                    Withdraw request · {r.name}
+                  </button>
+                ))}
+                {eligible.length > 0 && (
+                  <Form
+                    key={eligible.map((t) => t.id).join()}
+                    label="Request to play"
+                    on={(d) => act("apply", d.guest)}
+                  >
+                    <Field
+                      name="guest"
+                      label="Request as"
+                      items={options(eligible)}
+                    />
+                  </Form>
+                )}
+              </>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
 export function Lineup({ db, c, run, open }) {
   const unlocked = c.status === "Open" && Date.parse(c.starts) > Date.now();
   return (
@@ -369,6 +616,8 @@ export function Challenges({ db, run, open, go }) {
         </p>
       )}
       <Proposal db={db} run={run} />
+      <Opponents db={db} run={run} />
+      <h2>Invitations & fixtures</h2>
       {!db.challenges.some((c) => !c.fixture) && <p>No challenges yet.</p>}
       {db.challenges
         .filter((c) => !c.fixture)

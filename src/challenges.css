@@ -67,3 +67,29 @@
   margin: 0;
   padding: 14px 0;
 }
+
+.slotTimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+.slotTimes button[aria-pressed="true"] {
+  background: #00e4f3;
+  color: #041222;
+}
+.opponentFeed article {
+  padding: 12px 0;
+  border-bottom: 1px solid #294360;
+  display: grid;
+  gap: 6px;
+}
+.opponentFeed small {
+  display: block;
+  color: #c4d8e7;
+}
+.opponentFeed details summary {
+  padding: 8px 0;
+  cursor: pointer;
+}

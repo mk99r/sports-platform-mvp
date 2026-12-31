@@ -1247,3 +1247,59 @@ test("time requests stay with one sport and inform venue scheduling without book
   expect((await api(manager, "state")).interest).toHaveLength(0);
   await manager.close();
 });
+
+test("open opponent search and venue approval queue", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const away = await browser.newPage({
+    baseURL,
+    viewport: { width: 375, height: 812 },
+  });
+  const api = async (p, action, data = {}) => {
+    const res = await p.request.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), json.error).toBeTruthy();
+    return json;
+  };
+  const sport = (await api(page, "state")).sports.find(
+    (s) => s.name === "Tennis",
+  ).id;
+  await page.setViewportSize({ width: 320, height: 812 });
+  for (const [p, name] of [
+    [page, "Coast A"],
+    [away, "Coast B"],
+  ]) {
+    await api(p, "register", {
+      name,
+      email: "open" + Date.now() + "@example.com",
+      password: "challenge123",
+      sport,
+    });
+    await api(p, "club.create", { name, sport });
+  }
+  await page.goto("/#Challenges");
+  await page.getByText("Challenge a team", { exact: true }).click();
+  await page.getByLabel("Opponent selection").selectOption("Open challenge");
+  const day = new Date(Date.now() + 23 * 86400000).toISOString().slice(0, 10);
+  await page.getByLabel("Check availability on").fill(day);
+  await page.getByText("Find free times").click();
+  await page.locator(".slotTimes button").first().click();
+  await page.getByLabel("Proposed AED per player").fill("10");
+  await page.getByText("Publish challenge", { exact: true }).click();
+  await expect(page.locator(".opponentFeed")).toContainText("Your search");
+  await away.goto("/#Challenges");
+  await away.getByText("Request to play", { exact: true }).click();
+  await expect(away.locator(".opponentFeed")).toContainText("Withdraw request");
+  await page.reload();
+  await page.getByText(/Choose Coast B/).click();
+  await expect(page.locator(".challengePanel")).toContainText("Awaiting venue");
+  await expect(page.locator(".opponentFeed article")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await away.close();
+});
