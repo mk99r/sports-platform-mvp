@@ -71,7 +71,14 @@ export function Dots({ items, index, set }) {
     </div>
   );
 }
-export function Welcome({ sports, settings, onStart, onSignIn }) {
+export function Welcome({
+  sports,
+  settings,
+  onStart,
+  onSignIn,
+  unavailable,
+  onRetry,
+}) {
   const [index, set] = useState(0);
   const slides = [
     ["Every game", "counts.", "Play. Compete. Connect."],
@@ -83,7 +90,7 @@ export function Welcome({ sports, settings, onStart, onSignIn }) {
     <main className="welcome intro" data-slide={index}>
       <div className="introHead">
         <Logo {...settings} />
-        <button onClick={onSignIn}>Skip</button>
+        {!unavailable && <button onClick={onSignIn}>Skip</button>}
       </div>
       <div className="introBody">
         <h1>
@@ -100,12 +107,23 @@ export function Welcome({ sports, settings, onStart, onSignIn }) {
             </span>
           ))}
         </div>
-        <button className="primary" onClick={onStart}>
-          Get Started <ArrowRight />
-        </button>
-        <button className="outline" onClick={onSignIn}>
-          Sign In
-        </button>
+        {unavailable ? (
+          <>
+            <div role="alert">{unavailable}</div>
+            <button className="outline" onClick={onRetry}>
+              Retry
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="primary" onClick={onStart}>
+              Get Started <ArrowRight />
+            </button>
+            <button className="outline" onClick={onSignIn}>
+              Sign In
+            </button>
+          </>
+        )}
         <Dots items={slides} index={index} set={set} />
       </div>
     </main>

@@ -22,7 +22,12 @@ if (local && process.env.NODE_ENV === "production")
 if (local && !process.env.DATA_DIR) mkdirSync("data", { recursive: true });
 const db = local
   ? new PGlite(process.env.DATA_DIR || "./data/club")
-  : new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  : new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      ...(process.env.VERCEL
+        ? { max: 3, connectionTimeoutMillis: 6000, idleTimeoutMillis: 10000 }
+        : {}),
+    });
 export function queries(c) {
   const all = async (sql, ...params) => (await c.query(sql, params)).rows;
   const one = async (...args) => (await all(...args))[0];

@@ -27,7 +27,20 @@ async function api(action, data) {
     if (retryable) return send();
     throw error;
   });
-  const json = await res.json();
+  const json = await res.json().catch(() => null);
+  if (
+    !json ||
+    typeof json !== "object" ||
+    (!res.ok && typeof json.error !== "string")
+  ) {
+    const error =
+      res.status === 401 || res.status === 403
+        ? "Deployment access denied. Sign in to Vercel and retry."
+        : "Playra API unavailable (HTTP " +
+          res.status +
+          "). Check the /api deployment.";
+    throw Object.assign(Error(error), { rejected: action === "state" });
+  }
   if (!res.ok) throw Object.assign(Error(json.error), { rejected: true });
   return json;
 }

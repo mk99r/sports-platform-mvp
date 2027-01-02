@@ -34,11 +34,21 @@ function App() {
     </button>
   );
   if (!db)
-    return (
-      <main>
-        {msg || "Loading…"}
-        {msg && <button onClick={() => location.reload()}>Retry</button>}
-      </main>
+    return msg ? (
+      <Welcome
+        settings={{ brand: "PLAYRA" }}
+        sports={[
+          "Football",
+          "Cricket",
+          "Basketball",
+          "Badminton",
+          "Tennis",
+        ].map((name) => ({ name }))}
+        unavailable={msg}
+        onRetry={() => run("state")}
+      />
+    ) : (
+      <main>Loading…</main>
     );
 
   const { local, me, settings } = db;

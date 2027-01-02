@@ -1473,3 +1473,23 @@ test("competitive recording, public referee indicator and enforced entry tier", 
     await ops.dispose();
   }
 });
+
+test("startup explains missing hosted database and recovers on retry", async ({
+  page,
+}) => {
+  let offline = true;
+  await page.route("**/api", (route) =>
+    offline
+      ? route.fulfill({
+          status: 503,
+          json: { error: "Database setup pending." },
+        })
+      : route.continue(),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText("Database setup pending.");
+  await expect(page.getByRole("button", { name: "Sign In" })).toHaveCount(0);
+  offline = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+});

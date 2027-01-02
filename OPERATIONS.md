@@ -235,3 +235,14 @@ Back up the database and apply supabase/migrations/023_match_recording.sql after
 Select Competitive when scheduling an officiated match. Individual games can have an optional minimum earned tier. The server checks the active identity on joining or waitlisting. Entry requirements lock at publication. Friendly attendance does not earn official statistics or XP. Independent verification remains required for competitive XP and ranking credit.
 
 Select Recording scheduled only when the venue has arranged capture. This also applies to fixture requests. Attach a replay after completion and select its audience. Scheduled recording alone does not make a video available.
+
+## Vercel hosting
+
+Use the repository root with the Vite preset. Keep the build command from vercel.json. Vercel serves dist and runs api/index.mjs for POST /api. The function shares the same Express routes as the standalone server. It never starts a listener or creates the local demo database.
+
+1. Connect a dedicated empty PostgreSQL 15+ database to the project and check that DATABASE_URL is set for the target environment. Keep it server-side. Use a pooled URL for requests. Avoid sharing production data with previews.
+2. For the first deployment to an empty database only, set PLAYRA_INIT_EMPTY_DB to 1 for that environment. Redeploy the latest main commit. The build applies the numbered migrations in a transaction and refuses to initialize a populated schema. Remove the flag after successful setup. Existing installations require incremental migrations.
+3. Vercel system domains use the deployment, branch and production URL variables. For a custom domain set ORIGIN to the exact HTTPS site origin. Check the startup POST /api for HTTP 200 with JSON containing sports and settings. Sign-in and registration require a live database.
+4. The hosted database starts with sports and settings. Local demo logins, venues and bookings are never copied. Configure operators and venues separately. Schedule session and receipt cleanup separately on hosted PostgreSQL and apply shared rate limiting before a public launch. The standalone server keeps its own cleanup timer.
+
+Run node vercel.test.mjs locally to exercise first-time setup and API configuration errors against disposable test resources.
