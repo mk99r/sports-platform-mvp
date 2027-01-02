@@ -246,3 +246,9 @@ Use the repository root with the Vite preset. Keep the build command from vercel
 4. The hosted database starts with sports and settings. Local demo logins, venues and bookings are never copied. Configure operators and venues separately. Schedule session and receipt cleanup separately on hosted PostgreSQL and apply shared rate limiting before a public launch. The standalone server keeps its own cleanup timer.
 
 Run node vercel.test.mjs locally to exercise first-time setup and API configuration errors against disposable test resources.
+
+## Hosted demo snapshot
+
+The one-time production import uses marker rak-demo-2027-v1 in playra_demo_imports. Ordinary builds do not run the import. The snapshot is generated in memory from fictional fixtures and mapped to existing sport IDs. It excludes local credentials, personal accounts, sessions and command history. All generated accounts have randomized unusable login digests, including privileged operators. Use an independently registered account to browse the community.
+
+Run node import-community.test.mjs for a disposable import, collision rollback and repeat-run check. The hosted snapshot has real dates and no recurring demo scheduler. Upcoming fixtures eventually expire. Never drop the marker to refresh the schedule.
