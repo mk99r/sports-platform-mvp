@@ -180,3 +180,9 @@ In the populated demo, sign in as player@playra.test. In Play, filter by match t
 Open Alex's profile to compare bookings and waitlists across both match types. Football history includes two verified scores and one pending review. The sample replay is illustrative and is visible to confirmed participants. Scheduled examples expire naturally. The demo does not reinstate bookings a player cancels.
 
 On an available day the expanded demo adds nine competitive games to 21 friendlies, subject to facility and referee availability. The import runs once, skips conflicting slots and keeps existing bookings.
+
+## Shared desktop demo
+
+With data/neon.dpapi configured, npm start uses the same Neon playra_shared schema as the hosted demo. The connection is protected by Windows for the current user and stays outside Git. The desktop server listens on loopback. Each browser signs in separately. The hosted and desktop clients use simulated checkout on this shared demo.
+
+For offline testing use npm run start:offline with DATABASE_URL unset. Changes to the separate offline copy are not synchronized. The previous hosted data remains in the public schema. Published sample account passwords remain disabled in the shared database.

@@ -65,6 +65,22 @@ try {
     assert.equal(json.sports.length, 5);
     assert.equal(json.settings.brand, "PLAYRA");
     console.log("PASS /api state against a migrated database");
+    await db.exec(
+      "create schema playra_shared; create table playra_shared.schema_migrations(version text primary key)",
+    );
+    const { transaction } = await import("./db.mjs");
+    await transaction(async (q) => {
+      assert(q.sharedDemo);
+      assert.equal(
+        (await q.one("select current_schema() as scope")).scope,
+        "playra_shared",
+      );
+    });
+    assert.equal(
+      (await db.query("select current_schema() as scope")).rows[0].scope,
+      "public",
+    );
+    console.log("PASS shared demo schema is scoped to one transaction");
   } finally {
     pg.Pool.prototype.connect = connect;
   }

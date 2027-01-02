@@ -16,6 +16,10 @@ export async function verifyPassword(p, stored) {
   const actual = await derive(p, salt || secret(), 64);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
+export const desktop =
+  process.env.PLAYRA_DESKTOP === "1" &&
+  !process.env.VERCEL &&
+  process.env.NODE_ENV !== "production";
 export const local = !process.env.DATABASE_URL;
 if (local && process.env.NODE_ENV === "production")
   throw Error("Set DATABASE_URL");
@@ -55,7 +59,15 @@ export async function transaction(fn) {
   const c = await db.connect();
   try {
     await c.query("begin");
-    const v = await fn(queries(c));
+    // Transaction-local search path also works with Neon transaction pooling.
+    const {
+      rows: [schema],
+    } = await c.query(
+      "select set_config('search_path','playra_shared',true) as active where to_regclass('playra_shared.schema_migrations') is not null",
+    );
+    const sharedDemo = schema?.active === "playra_shared";
+    if (desktop && !sharedDemo) throw Error("Shared demo is not initialized");
+    const v = await fn({ ...queries(c), sharedDemo });
     await c.query("commit");
     return v;
   } catch (e) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   createPrimary,
   transaction,
+  desktop,
   local,
   hash,
   verifyPassword,
@@ -42,7 +43,7 @@ app.post("/api", async (req, res) => {
       ]) {
         if (host && req.headers.host === host) allowed.push("https://" + host);
       }
-    } else if (local) {
+    } else if (local || desktop) {
       allowed.push("http://localhost:" + port, "http://127.0.0.1:" + port);
     } else if (!process.env.ORIGIN) allowed.push("http://localhost:" + port);
     if (origin && !allowed.includes(origin))
@@ -55,6 +56,27 @@ app.post("/api", async (req, res) => {
     );
     const result = await transaction(async (q) => {
       const { one, all, save } = q;
+      if (q.sharedDemo && action === "state") {
+        const now = Date.now();
+        const start =
+          Math.floor((now + 14400000) / 86400000) * 86400000 - 14400000;
+        if (
+          !(await one(
+            "select 1 from schema_migrations where version=$1",
+            "friendly-demo-" + start,
+          )) &&
+          (await one("select pg_try_advisory_xact_lock(8275321) as acquired"))
+            .acquired
+        ) {
+          const { fillDemoSchedule, seedAttendance, fillCompetitiveSchedule } =
+            await import("./friendlies.mjs");
+          const games = await fillDemoSchedule(q, now);
+          if (games) {
+            await seedAttendance(q, games);
+            await fillCompetitiveSchedule(q, now);
+          }
+        }
+      }
       if (["register", "login", "forgot", "reset"].includes(action)) {
         if (Date.now() >= resetAt) {
           attempts.clear();
@@ -115,7 +137,7 @@ app.post("/api", async (req, res) => {
         res.cookie("sid", value, {
           httpOnly: true,
           sameSite: "strict",
-          secure: !local,
+          secure: !local && !desktop,
           maxAge: 86400000,
         });
         return {};

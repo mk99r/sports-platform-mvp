@@ -27,7 +27,7 @@ const gameQuery = `select m.*,cx.team_payment,cx.fixture,sn.id season_id,sn.rule
  from matches m left join challenges cx on cx.id=m.challenge left join season_fixtures sf on sf.id=cx.fixture left join seasons sn on sn.id=sf.season left join competitions co on co.id=sn.competition join facilities f on m.facility=f.id join venues v on v.id=f.venue join sports s on s.id=m.sport_id left join staff_assignments sa on sa.game=m.id`;
 const bookingQuery = `select b.*,p.name,mp.checked,mp.side,mp.goals,mp.assists,ps.details,t.status as payment,t.amount,t.method,t.commission,t.id as receipt from bookings b left join profiles p on p.id=b.player left join match_players mp on b.id=mp.booking left join player_statistics ps on ps.game=b.game and ps.player=b.player left join payments t on t.booking=b.id`;
 export async function operate(
-  { one, all, save },
+  { one, all, save, sharedDemo },
   me,
   action,
   d,
@@ -1266,7 +1266,9 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
           status: "Pending",
         });
         check(
-          !process.env.DATABASE_URL || process.env.DEMO_MODE === "true",
+          sharedDemo ||
+            !process.env.DATABASE_URL ||
+            process.env.DEMO_MODE === "true",
           "Simulated checkout is disabled on this server.",
         );
         const result = await testGateway.authorize(payment, d.fail === true);
