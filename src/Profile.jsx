@@ -1,3 +1,4 @@
+import { MatchType } from "./MatchType";
 import { fields, totals, rules } from "../sportStats.mjs";
 import React, { useState, useEffect } from "react";
 import {
@@ -268,7 +269,7 @@ function Record({ stats, sport, career }) {
     </>
   );
 }
-function FixtureRow({ game: g, open, outcome, casual, credit }) {
+function FixtureRow({ game: g, open, outcome, casual, credit, video }) {
   return (
     <button className="personalGame" onClick={() => open(g)}>
       <span>
@@ -279,6 +280,7 @@ function FixtureRow({ game: g, open, outcome, casual, credit }) {
         <b>
           {g.sport} · {g.format}
         </b>
+        <MatchType game={g} video={video} />
         <small>
           {casual ? "Casual · " : ""}
           {g.club} · {g.pitch}
@@ -301,17 +303,22 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
   const results = stats
     .map((s) => ({ ...s, game: gamesById.get(s.game) }))
     .filter((s) => s.game);
-  const booked = bookings
-    .filter((b) => b.status === "Confirmed")
-    .map((b) => gamesById.get(b.game))
-    .filter(
-      (g) =>
-        g &&
-        !["Completed", "Cancelled"].includes(g.status) &&
-        Date.parse(g.ends) > now,
-    )
-    .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts));
-  const nextEnd = Math.min(...booked.map((g) => Date.parse(g.ends)));
+  const upcoming = (status) =>
+    bookings
+      .filter((b) => b.status === status)
+      .map((b) => gamesById.get(b.game))
+      .filter(
+        (g) =>
+          g &&
+          !["Completed", "Cancelled"].includes(g.status) &&
+          Date.parse(g.ends) > now,
+      )
+      .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts));
+  const booked = upcoming("Confirmed");
+  const waiting = upcoming("Waiting");
+  const nextEnd = Math.min(
+    ...[...booked, ...waiting].map((g) => Date.parse(g.ends)),
+  );
   useEffect(() => {
     const update = () => {
       setNow(Date.now());
@@ -455,6 +462,25 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
           )}
         </div>
 
+        {!!waiting.length && (
+          <div className="bookedGames">
+            <h2>Waitlist</h2>
+            {waiting.map((g) => (
+              <FixtureRow
+                key={g.id}
+                game={g}
+                open={open}
+                outcome="Waitlisted"
+                casual={bookings.some(
+                  (b) =>
+                    b.game === g.id &&
+                    b.status === "Waiting" &&
+                    b.participation === "casual",
+                )}
+              />
+            ))}
+          </div>
+        )}
         <section className="teamList">
           <h2>{me.identity.name} teams</h2>
           {me.teams.map((team) => (
@@ -474,6 +500,7 @@ export function Profile({ db, run, M, setup, open, go, refresh }) {
               <FixtureRow
                 key={s.game.id}
                 game={s.game}
+                video={db.videos.find((v) => v.game === s.game.id)}
                 outcome={s.outcome}
                 credit={
                   s.credit_policy === 1

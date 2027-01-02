@@ -1,3 +1,4 @@
+import { MatchType } from "./MatchType";
 import { AppealHistory } from "./Integrity";
 import { fields, totals } from "../sportStats.mjs";
 import React from "react";
@@ -69,6 +70,7 @@ export function MatchDesk({ db, g, go, owner, run, schedule }) {
               {g.competition || g.classification} · {g.count}/{g.capacity}{" "}
               registered · Minimum {g.minimum}
             </p>
+            <MatchType game={g} detail video={video} />
             <progress max={g.capacity} value={g.count} />
             <p>
               {g.capacity - g.count} spots left ·{" "}

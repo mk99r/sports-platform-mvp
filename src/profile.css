@@ -280,6 +280,9 @@
   color: #56e6aa;
   font-size: 12px;
 }
+.personalGame [data-outcome="Waitlisted"] {
+  color: #ffcd85;
+}
 .personalGame [data-outcome="Loss"] {
   color: #ff828c;
 }

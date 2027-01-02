@@ -1,4 +1,4 @@
-# Playra | Kick Sports demo
+# Playra | Ras Al Khaimah demo
 
 ## Launch
 
@@ -13,7 +13,7 @@ The local-only seed runs once on first launch. On the welcome screen select **Si
 | staff@playra.test | Sam, assigned referee |
 | admin@playra.test | Layla, platform administrator |
 
-Use fictional data. The example roster, schedules and payment entries are seeded for demonstration. No player performance statistics are seeded. The venue location is city-level. Confirm the actual address, operating hours and commercial terms before use.
+Use fictional data. The example roster, schedules and payment entries are seeded for demonstration. The base demo has no player performance statistics. The venue location is city-level. Confirm the actual address, operating hours and commercial terms before use.
 
 ## Player navigation
 
@@ -157,3 +157,26 @@ Open the verified game for its match report. Check Rankings for player evidence 
 Request a time in Play. As venue manager, open Needs attention, review preferred times and publish an individual game for the same venue, sport and start. Return to the requesting identity and open Notifications, then View match. The player still chooses whether to book or join a waitlist.
 
 For a team fixture, accept a challenge and use Review fixture requests in the manager queue. Schedule the fixture and nominate a teammate. The teammate can open View match from the nomination, review their place and confirm. The prompt clears after confirmation. Check the official's assignments after play and use a different authorized reviewer for competitive credit.
+
+## Populated local demo
+
+Stop the local server and run `npm run demo:populate` once, then `npm start`. This optional import is for the local sample database only. Back it up first. The import adds a version marker to prevent duplicates. It moves the existing three court schedules and their reservations to Sevens Club. The original manager and referee remain at Kick Sports.
+
+| Venue | Facilities | Manager | Referee |
+| --- | --- | --- | --- |
+| Kick Sports | Football field, cricket field | manager@playra.test | staff@playra.test |
+| Sevens Club | Two football fields, basketball court, badminton court, tennis court | sevens@playra.test | sevens.ref@playra.test |
+
+Use the local demo password above. Sign in as football1@playra.test to try a captain with a pending nomination and a competitive record. Replace football with cricket, basketball, badminton or tennis to explore a different community. Numbers 1 through 50 identify separate fictional accounts per sport. Player 41 has applied for a place and player 42 has an invitation.
+
+The schedules roll forward daily. Historical scores, seasons, notifications and team scenarios are snapshots dated relative to the import. They use fictional data and existing ranking rules. Venue hours, rates and city-level locations are demo assumptions.
+
+The populated demo rotates partial, last-place and full rosters on automatically generated friendlies. Confirmed demo bookings use test payments. Waiting players do not occupy a place. Daily refresh leaves existing rosters and cancellations intact.
+
+## Friendly and competitive matches
+
+In the populated demo, sign in as player@playra.test. In Play, filter by match type. Green Friendly entries are participation only. Gold Competitive entries show an assigned referee, individual statistics and a camera when recording is scheduled. Open the match to read the labels. The recording flag does not capture video.
+
+Open Alex's profile to compare bookings and waitlists across both match types. Football history includes two verified scores and one pending review. The sample replay is illustrative and is visible to confirmed participants. Scheduled examples expire naturally. The demo does not reinstate bookings a player cancels.
+
+On an available day the expanded demo adds nine competitive games to 21 friendlies, subject to facility and referee availability. The import runs once, skips conflicting slots and keeps existing bookings.

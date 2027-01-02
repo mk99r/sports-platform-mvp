@@ -1,3 +1,5 @@
+import { levels } from "../progression.mjs";
+import { MatchType } from "./MatchType";
 import { Report } from "./Report";
 import { PlayerAppeal } from "./Integrity";
 import { totals } from "../sportStats.mjs";
@@ -22,6 +24,7 @@ export function Matches({ db, open, receipt, go }) {
             <GameRow
               key={b.id}
               g={get(b)}
+              video={db.videos.find((v) => v.game === b.game)}
               participation={b.participation}
               open={open}
               label={
@@ -143,6 +146,10 @@ export function Detail({ db, g, go, back, run, busy }) {
   const casual = b
     ? b.participation === "casual"
     : g.sport_id !== db.me.identity.sport;
+  const belowMinimum =
+    g.minimum_tier &&
+    !casual &&
+    levels.indexOf(db.me.identity.player_tier) < levels.indexOf(g.minimum_tier);
   const free = g.team_payment === "Free";
   const cutoff = day(g.deadline) + " · " + time(g.deadline) + " GST";
   const pay = (fail) =>
@@ -183,10 +190,16 @@ export function Detail({ db, g, go, back, run, busy }) {
       <div className="columns">
         <div>
           <h2>Game details</h2>
+          <MatchType game={g} detail video={video} />
+          {belowMinimum && !b && (
+            <p>
+              Entry requires {g.minimum_tier} or higher in {g.sport}.
+            </p>
+          )}
           {!result && (
             <p>
               {g.classification === "Competitive"
-                ? "Competitive · Matching sport identity required. XP follows independent verification."
+                ? "Matching sport identity required. The referee records attendance, results and individual statistics. XP and rankings require independent verification."
                 : "Friendly · Participation only. No official stats, XP or ranking credit."}
             </p>
           )}
@@ -362,6 +375,7 @@ export function Detail({ db, g, go, back, run, busy }) {
               </button>
             )}
             {available &&
+              !belowMinimum &&
               b?.status !== "Confirmed" &&
               !(casual && g.classification === "Competitive") &&
               (full ? (

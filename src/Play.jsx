@@ -1,3 +1,4 @@
+import { MatchType } from "./MatchType";
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { day, time, money } from "./domain";
@@ -14,7 +15,7 @@ export function availability(g) {
   if (g.count >= g.capacity) return "Full";
   return canJoin(g) ? "Open" : "Booking closed";
 }
-export function GameRow({ g, open, label, participation }) {
+export function GameRow({ g, open, label, participation, video }) {
   const left = g.capacity - g.count;
   return (
     <button className="game" onClick={() => open(g)}>
@@ -30,6 +31,7 @@ export function GameRow({ g, open, label, participation }) {
         <small>
           {g.club} · {g.pitch}
         </small>
+        <MatchType game={g} video={video} />
         <small>
           {g.competition
             ? g.competition
@@ -37,7 +39,7 @@ export function GameRow({ g, open, label, participation }) {
               ? "Casual friendly"
               : participation === "legacy"
                 ? "Legacy friendly"
-                : g.classification}
+                : null}
         </small>
         <span className="places">
           {Array.from({ length: Math.min(g.capacity, 20) }, (_, i) => (

@@ -634,8 +634,32 @@ if (local) {
       version,
     );
   });
-  const { fillDemoSchedule } = await import("./friendlies.mjs");
-  const refresh = () => transaction((q) => fillDemoSchedule(q));
+  await db.transaction(async (c) => {
+    const q = queries(c),
+      version = "023_match_recording";
+    if (
+      await q.one(
+        "select version from schema_migrations where version=$1",
+        version,
+      )
+    )
+      return;
+    await c.exec(
+      readFileSync("supabase/migrations/023_match_recording.sql", "utf8"),
+    );
+    await q.one(
+      "insert into schema_migrations(version) values ($1) returning version",
+      version,
+    );
+  });
+  const { fillDemoSchedule, seedAttendance, fillCompetitiveSchedule } =
+    await import("./friendlies.mjs");
+  const refresh = () =>
+    transaction(async (q) => {
+      const games = await fillDemoSchedule(q);
+      await seedAttendance(q, games);
+      if (games) await fillCompetitiveSchedule(q);
+    });
   await refresh();
   setInterval(
     () =>

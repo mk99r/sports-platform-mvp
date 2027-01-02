@@ -15,7 +15,7 @@ import { validateDetails } from "./sportStats.mjs";
 import { teamState, manageTeam } from "./teams.mjs";
 import { inbox, inboxAction, seasonNews } from "./notifications.mjs";
 import { rankings, syncTiers } from "./rankings.mjs";
-import { progression, earnedStats } from "./progression.mjs";
+import { progression, earnedStats, levels } from "./progression.mjs";
 import { z } from "zod";
 const str = z.string().trim().min(1).max(160),
   id = z.uuid(),
@@ -178,6 +178,7 @@ export async function operate(
     if (player)
       for (const g of games) {
         delete g.creator;
+        g.official_assigned = !!g.referee;
         delete g.referee;
       }
     const ranking = identity
@@ -750,6 +751,15 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
               .default("Friendly")
               .parse(d.classification));
     const competitive = data.classification === "Competitive";
+    if (data.kind !== "Match") data.recording_scheduled = false;
+    else if (d.recording_scheduled !== undefined)
+      data.recording_scheduled = z.boolean().parse(d.recording_scheduled);
+    if (!competitive || proposal) data.minimum_tier = null;
+    else if (d.minimum_tier !== undefined)
+      data.minimum_tier = z
+        .enum(levels.slice(1))
+        .nullable()
+        .parse(d.minimum_tier || null);
     data.skill = "All levels";
     const f = await one(
       "select f.*,a.opens,a.closes from facilities f join facility_availability a on a.facility=f.id join venues v on f.venue=v.id join sports s on f.sport=s.id where f.id=$1 and f.active and v.active and s.active for update of f",
@@ -808,6 +818,12 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
         data.kind,
       );
       check(old);
+      check(
+        old.status === "Draft" ||
+          data.minimum_tier === undefined ||
+          old.minimum_tier === data.minimum_tier,
+        "Published entry requirements are locked.",
+      );
       check(
         old.classification === data.classification ||
           (old.status === "Draft" &&
@@ -1161,6 +1177,11 @@ group by h.game,h.club,t.name,c.side_size having count(l.id)<c.side_size`,
     check(
       !competitive || identity.sport === g.sport_id,
       "Switch to the matching sporting identity before booking a competitive game.",
+    );
+    check(
+      !g.minimum_tier ||
+        levels.indexOf(identity.player_tier) >= levels.indexOf(g.minimum_tier),
+      "Requires " + g.minimum_tier + " or higher for this sport.",
     );
     let nomination;
     if (g.challenge) {

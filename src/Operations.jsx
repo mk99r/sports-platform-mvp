@@ -28,6 +28,7 @@ import {
   X,
   Activity,
 } from "lucide-react";
+import { levels } from "../progression.mjs";
 import { Logo, Field, Toggle, Form, Metrics, Empty } from "./ui";
 import { day, date, time, money, sum, options, status } from "./domain";
 export function Operations({ db, sign, run, busy, toast, refresh }) {
@@ -431,6 +432,7 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
             save("schedule", {
               ...d,
               classification: d.classification || edit.classification,
+              recording_scheduled: !!d.recording_scheduled,
               starts,
               ends,
               deadline: new Date(+starts - 60000 * d.cutoff),
@@ -503,6 +505,22 @@ export function Operations({ db, sign, run, busy, toast, refresh }) {
               Friendly games record attendance only. Competitive games require a
               scoring official. Published match types are locked.
             </p>
+            <Field
+              name="minimum_tier"
+              label="Competitive entry only"
+              optional
+              items={[
+                ["", "All levels"],
+                ...levels.slice(1).map((t) => [t, t + " or higher"]),
+              ]}
+              value={edit.minimum_tier || ""}
+              disabled={!!edit.id && edit.status !== "Draft"}
+            />
+            <Toggle
+              name="recording_scheduled"
+              value={!!edit.recording_scheduled}
+              label="Recording scheduled"
+            />
             <Field name="minimum" type="number" value={edit.minimum ?? 1} />
             <Field name="capacity" type="number" value={edit.capacity ?? 1} />
 

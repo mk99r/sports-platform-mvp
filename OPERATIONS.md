@@ -227,3 +227,11 @@ Needs attention appears on Overview, Assignments and Notifications when tasks ex
 Player alerts reconcile on state refresh. They are in-app only and respect sport notification preferences. Time requests do not reserve capacity. Nomination prompts expire at the booking deadline or clear when no longer actionable. No schema or historical credit changes are required.
 
 Before a hosted rollout, build the container and run the pilot tests against a disposable migrated PostgreSQL database. The static container test checks module inclusion only.
+
+## Match recording and entry requirements
+
+Back up the database and apply supabase/migrations/023_match_recording.sql after 022 before deploying the client and API. Local startup applies it once. Existing matches default to no scheduled recording and no new entry restriction. Replays still use the existing access controls.
+
+Select Competitive when scheduling an officiated match. Individual games can have an optional minimum earned tier. The server checks the active identity on joining or waitlisting. Entry requirements lock at publication. Friendly attendance does not earn official statistics or XP. Independent verification remains required for competitive XP and ranking credit.
+
+Select Recording scheduled only when the venue has arranged capture. This also applies to fixture requests. Attach a replay after completion and select its audience. Scheduled recording alone does not make a video available.

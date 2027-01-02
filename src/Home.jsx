@@ -1,3 +1,4 @@
+import { MatchType } from "./MatchType";
 import { Requests } from "./Interest";
 import React, { useRef, useState, useEffect } from "react";
 import {
@@ -292,11 +293,13 @@ function venueLabel(game) {
   );
   return [game.club, location].filter(Boolean).join(" · ");
 }
-function Strip({ game: g, open, booking, showVenue }) {
+function Strip({ game: g, open, booking, showVenue, video }) {
   const status =
     booking?.status === "Confirmed"
       ? "Booked"
-      : booking?.status || availability(g);
+      : booking?.status === "Waiting"
+        ? "Waitlisted"
+        : availability(g);
   const remaining = g.capacity - g.count;
   return (
     <button className="matchStrip" onClick={() => open(g)}>
@@ -305,10 +308,12 @@ function Strip({ game: g, open, booking, showVenue }) {
         <small>{(Date.parse(g.ends) - Date.parse(g.starts)) / 60000} min</small>
       </span>
       <span className="matchInfo">
-        <b>
-          {g.sport} · {g.format}
-          {g.classification === "Competitive" && " · Competitive"}
-        </b>
+        <span className="matchTitle">
+          <b>
+            {g.sport} · {g.format}
+          </b>
+          <MatchType game={g} video={video} />
+        </span>
         <small>
           {showVenue && (
             <>
@@ -321,7 +326,7 @@ function Strip({ game: g, open, booking, showVenue }) {
         </small>
       </span>
       <span className="matchAttendance">
-        {g.classification}
+        Players
         <small>
           <Users />
           {g.count}/{g.capacity} joined
@@ -523,6 +528,7 @@ export function Home({ db, run, open, selection, setSelection }) {
                 <Strip
                   key={g.id}
                   game={g}
+                  video={db.videos.find((v) => v.game === g.id)}
                   showVenue={!sharedVenue}
                   open={open}
                   booking={bookings.get(g.id)}

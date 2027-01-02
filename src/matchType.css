@@ -1,0 +1,55 @@
+.athlete .matchStrip .matchType,
+.matchType {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #b6c4d6;
+}
+.matchType strong,
+.matchType em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-size: inherit;
+}
+.matchType strong {
+  color: #62e8bd;
+  font-weight: 650;
+}
+.matchType[data-type="Competitive"] strong {
+  color: #ffd187;
+}
+.matchType svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.matchType em:last-child svg {
+  color: #6cddff;
+}
+.matchType .typeHint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.personal .personalGame small.matchType {
+  display: flex;
+}
+
+.athlete .matchStrip .matchTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 7px;
+}
+.athlete .matchStrip .matchTitle .matchType {
+  font-size: 11px;
+  gap: 4px;
+}

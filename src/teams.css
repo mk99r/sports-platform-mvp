@@ -72,6 +72,8 @@
   color: #00e4f3;
 }
 .athlete .mast sup {
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 11px;
   background: #00e4f3;
   color: #061224;

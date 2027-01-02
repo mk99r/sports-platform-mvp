@@ -1,5 +1,5 @@
 import React from "react";
-import { Form, Field } from "./ui";
+import { Form, Field, Toggle } from "./ui";
 import { date, time, day, money, options } from "./domain";
 import "./challenges.css";
 
@@ -57,7 +57,11 @@ export function VenueChallenges({ db, run, go }) {
             on={(d) =>
               run(
                 "schedule",
-                { ...d, challenge: c.id },
+                {
+                  ...d,
+                  recording_scheduled: !!d.recording_scheduled,
+                  challenge: c.id,
+                },
                 (r) => go("Details", r.id),
                 "Fixture scheduled",
               )
@@ -76,6 +80,11 @@ export function VenueChallenges({ db, run, go }) {
                     f.capacity >= c.side_size * 2,
                 ),
               )}
+            />
+            <Toggle
+              name="recording_scheduled"
+              value={false}
+              label="Recording scheduled"
             />
             <Field
               name="referee"

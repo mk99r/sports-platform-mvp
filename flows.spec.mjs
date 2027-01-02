@@ -1394,3 +1394,82 @@ test("open opponent search and venue approval queue", async ({
   ).toBe(true);
   await away.close();
 });
+
+test("competitive recording, public referee indicator and enforced entry tier", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const ops = await playwright.request.newContext({ baseURL });
+  const send = async (ctx, action, data = {}) => {
+    const res = await ctx.post("/api", { data: { action, ...data } });
+    const json = await res.json();
+    expect(res.ok(), json.error).toBeTruthy();
+    return json;
+  };
+  try {
+    await send(ops, "login", {
+      email: "manager@playra.test",
+      password: "KickDemo!26",
+    });
+    const { facilities } = await send(ops, "state");
+    const date = new Date(Date.now() + 10 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const slot = {
+      kind: "Match",
+      facility: facilities.find((f) => f.sport_name === "Football").id,
+      format: "Officiated cup",
+      status: "Open",
+      capacity: 10,
+      minimum: 4,
+      price: 40,
+      starts: date + "T05:00Z",
+      ends: date + "T06:00Z",
+      deadline: date + "T04:00Z",
+      classification: "Competitive",
+      minimum_tier: "Pro",
+      recording_scheduled: true,
+    };
+    const missing = await ops.post("/api", {
+      data: { ...slot, action: "schedule" },
+    });
+    expect(missing.ok()).toBeFalsy();
+    const { id } = await send(ops, "schedule", { ...slot, referee: "self" });
+    await send(page.request, "register", {
+      email: "entrycheck@playra.test",
+      name: "Entry check",
+      password: "KickDemo!26",
+      sport: facilities.find((f) => f.sport_name === "Football").sport,
+    });
+    const game = (await send(page.request, "state")).games.find(
+      (g) => g.id === id,
+    );
+    expect(game.official_assigned).toBe(true);
+    expect(game.referee).toBeUndefined();
+    expect(game.recording_scheduled).toBe(true);
+    const denied = await page.request.post("/api", {
+      data: { action: "join", game: id, price: 40 },
+    });
+    expect((await denied.json()).error).toContain("Requires Pro");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/#Play");
+    const row = page
+      .locator(".matchStrip")
+      .filter({ hasText: "Officiated cup" });
+    await expect(row).toContainText("Competitive");
+    await row.click();
+    await expect(
+      page.getByText("Recording scheduled", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Referee assigned", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/Entry requires Pro/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Join match" })).toHaveCount(
+      0,
+    );
+  } finally {
+    await ops.dispose();
+  }
+});

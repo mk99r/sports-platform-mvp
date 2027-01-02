@@ -4,6 +4,7 @@
   "description": "sports-platform-mvp",
   "scripts": {
     "test": "playwright test",
+    "demo:populate": "node populate-demo.mjs",
     "test:postgres": "node postgres.test.mjs",
     "start": "node server.mjs",
     "build": "vite build",
