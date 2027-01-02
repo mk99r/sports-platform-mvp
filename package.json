@@ -7,7 +7,7 @@
     "demo:populate": "node populate-demo.mjs",
     "test:postgres": "node postgres.test.mjs",
     "start": "node server.mjs",
-    "build": "vite build",
+    "build": "vite build && node setup-postgres.mjs",
     "verify": "npm run build && npm test"
   },
   "repository": {

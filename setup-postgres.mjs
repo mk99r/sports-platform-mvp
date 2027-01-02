@@ -33,7 +33,16 @@ export async function initialize(client) {
   }
 }
 
-if (process.env.PLAYRA_INIT_EMPTY_DB === "1") {
+const enabled = process.env.PLAYRA_INIT_EMPTY_DB?.trim() === "1";
+const environment = process.env.VERCEL_ENV || "local";
+if (!enabled) {
+  console.log(
+    "Playra schema setup skipped (" +
+      environment +
+      "). PLAYRA_INIT_EMPTY_DB must be 1 for first-time setup.",
+  );
+} else {
+  console.log("Playra schema check started (" + environment + ").");
   if (!process.env.DATABASE_URL)
     throw Error("Set DATABASE_URL before enabling database setup.");
   const client = new pg.Client({
@@ -48,7 +57,10 @@ if (process.env.PLAYRA_INIT_EMPTY_DB === "1") {
         : "Playra schema already present",
     );
   } catch (error) {
-    console.error("Playra setup failed", error.code || "CONNECTION_ERROR");
+    console.error(
+      "Playra schema setup failed",
+      error.code || "CONNECTION_ERROR",
+    );
     process.exitCode = 1;
   } finally {
     await client.end();

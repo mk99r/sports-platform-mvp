@@ -46,12 +46,9 @@ app.post("/api", async (req, res) => {
       allowed.push("http://localhost:" + port, "http://127.0.0.1:" + port);
     } else if (!process.env.ORIGIN) allowed.push("http://localhost:" + port);
     if (origin && !allowed.includes(origin))
-      return res
-        .status(403)
-        .json({
-          error:
-            "This site address is not configured for Playra. Check ORIGIN.",
-        });
+      return res.status(403).json({
+        error: "This site address is not configured for Playra. Check ORIGIN.",
+      });
     const { action, requestId, ...d } = req.body;
     const token = digest(
       req.headers.cookie?.match(/(?:^|; )sid=([a-f0-9]+)/)?.[1] || "",
@@ -209,12 +206,12 @@ app.post("/api", async (req, res) => {
     if (!e.safe && !e.issues)
       console.error(e.code || e.name, e.stack?.split("\n")[1]);
     if (!e.safe && !e.issues && req.body?.action === "state")
-      return res
-        .status(503)
-        .json({
-          error:
-            "Playra could not load its database. Check the connection and migrations.",
-        });
+      return res.status(503).json({
+        error:
+          e.code === "42P01"
+            ? "A required Playra table is missing. Check the database branch and schema setup for this deployment."
+            : "Playra could not load its database. Check the connection and migrations.",
+      });
     res.status(400).json({
       error: e.safe
         ? e.message

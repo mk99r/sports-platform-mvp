@@ -24,3 +24,4 @@
 !teams.mjs
 
 !playra-api.mjs
+!setup-postgres.mjs
