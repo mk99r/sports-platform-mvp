@@ -685,29 +685,39 @@ async function competitiveDemo(q) {
     await syncTiers(q, alex.sport, g.id);
   }
 }
-try {
+export async function populateLocalDemo() {
   await transaction(populate);
   await transaction((q) => seedAttendance(q));
   await transaction(competitiveDemo);
-  await transaction(async ({ all, one }) => {
-    const facilities = await all(
-      "select v.name,s.name sport,count(*)::int courts from venues v join facilities f on f.venue=v.id join sports s on s.id=f.sport where f.active group by v.name,s.name order by 1,2",
-    );
-    console.table(facilities);
-    console.table(
-      await all(
-        "select s.name,count(distinct i.id) players,count(distinct ps.game) played from sport_identities i join sports s on s.id=i.sport join profiles p on p.id=i.player left join player_statistics ps on ps.player=p.id where p.email like '%@playra.test' group by s.name",
-      ),
-    );
-    assert.equal(
-      (
-        await one(
-          "select count(*)::int n from bookings b join sport_identities i on i.id=b.identity_id join matches m on m.id=b.game where i.sport<>m.sport_id",
-        )
-      ).n,
-      0,
-    );
-  });
-} finally {
-  await closeDatabase();
+}
+
+if (
+  process.argv[1] &&
+  (await import("node:url")).pathToFileURL(process.argv[1]).href ===
+    import.meta.url
+) {
+  try {
+    await populateLocalDemo();
+    await transaction(async ({ all, one }) => {
+      const facilities = await all(
+        "select v.name,s.name sport,count(*)::int courts from venues v join facilities f on f.venue=v.id join sports s on s.id=f.sport where f.active group by v.name,s.name order by 1,2",
+      );
+      console.table(facilities);
+      console.table(
+        await all(
+          "select s.name,count(distinct i.id) players,count(distinct ps.game) played from sport_identities i join sports s on s.id=i.sport join profiles p on p.id=i.player left join player_statistics ps on ps.player=p.id where p.email like '%@playra.test' group by s.name",
+        ),
+      );
+      assert.equal(
+        (
+          await one(
+            "select count(*)::int n from bookings b join sport_identities i on i.id=b.identity_id join matches m on m.id=b.game where i.sport<>m.sport_id",
+          )
+        ).n,
+        0,
+      );
+    });
+  } finally {
+    await closeDatabase();
+  }
 }
